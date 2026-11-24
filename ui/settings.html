@@ -1,0 +1,401 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>iBrainrot</title>
+<script src="themes.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--t-bg, #121218); color: var(--t-text, #eee); font: 14px/1.4 var(--t-font, system-ui, "Segoe UI", sans-serif); }
+  body { display: flex; overflow: hidden; }
+  a { color: var(--t-accent2); }
+  /* sidebar */
+  #nav { width: 220px; flex: none; background: var(--t-panel); border-right: 1px solid var(--t-border); display: flex; flex-direction: column; padding: 16px 10px; gap: 2px; }
+  #brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
+  #brand .logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, var(--t-accent), var(--t-accent2)); display: grid; place-items: center; font-weight: 900; color: #fff; }
+  #brand b { display: block; font-size: 15px; } #brand small { color: var(--t-muted); }
+  #nav button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: 8px; color: var(--t-muted); font-weight: 600; }
+  #nav button:hover { background: var(--t-panel2); color: var(--t-text); }
+  #nav button.on { background: var(--t-panel2); color: var(--t-text); box-shadow: inset 3px 0 0 var(--t-accent); }
+  #nav .grow { flex: 1; }
+  #nav .ver { color: var(--t-muted); font-size: 12px; padding: 8px 12px; }
+  /* main */
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  #top { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--t-border); background: var(--t-panel); flex-wrap: wrap; }
+  .pill { padding: 5px 12px; border-radius: 999px; background: var(--t-panel2); border: 1px solid var(--t-border); font-weight: 600; white-space: nowrap; }
+  .pill.live { border-color: var(--t-accent); }
+  #top .spacer { flex: 1; }
+  #page { flex: 1; overflow-y: auto; padding: 22px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 24px 0 10px; color: var(--t-muted); text-transform: uppercase; letter-spacing: .06em; }
+  p.lead { color: var(--t-muted); margin: 0 0 16px; }
+  .card { background: var(--t-panel); border: 1px solid var(--t-border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .grid.small { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--t-border); }
+  .row:last-child { border-bottom: 0; }
+  .row > span { min-width: 0; }
+  .row small { display: block; color: var(--t-muted); font-size: 12px; }
+  select, input[type=text] { background: var(--t-panel2); color: var(--t-text); border: 1px solid var(--t-border); border-radius: 8px; padding: 6px 8px; font: inherit; max-width: 320px; }
+  input[type=range] { width: 200px; accent-color: var(--t-accent); }
+  .val { min-width: 48px; text-align: right; color: var(--t-muted); font-variant-numeric: tabular-nums; }
+  .rng { display: flex; align-items: center; gap: 10px; }
+  /* switch */
+  .tog input { display: none; }
+  .tog i { width: 42px; height: 24px; border-radius: 99px; background: var(--t-panel2); border: 1px solid var(--t-border); position: relative; flex: none; cursor: pointer; transition: .15s; }
+  .tog i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--t-muted); transition: .15s; }
+  .tog input:checked + i { background: var(--t-accent); border-color: transparent; }
+  .tog input:checked + i::after { left: 20px; background: #fff; }
+  .tog { cursor: pointer; }
+  button.b { cursor: pointer; border: 1px solid var(--t-border); background: var(--t-panel2); color: var(--t-text); border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; }
+  button.b:hover { border-color: var(--t-accent); }
+  button.b.primary { background: var(--t-accent); border-color: transparent; color: #fff; }
+  button.b.ghost { background: transparent; }
+  button.b.danger:hover { border-color: #ff5d5d; color: #ff8080; }
+  button.b.on { border-color: var(--t-accent); box-shadow: inset 0 0 0 1px var(--t-accent); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--t-panel2); border: 1px solid var(--t-border); color: var(--t-muted); text-transform: uppercase; letter-spacing: .05em; }
+  .tag.ok { color: #6fe39b; border-color: #2c6e48; } .tag.off { color: var(--t-muted); }
+  /* presets */
+  .preset { cursor: pointer; text-align: left; border: 1px solid var(--t-border); background: var(--t-panel); border-radius: 12px; padding: 12px 14px; color: var(--t-text); font: inherit; }
+  .preset:hover { border-color: var(--t-accent); }
+  .preset.on { border-color: var(--t-accent); box-shadow: 0 0 0 1px var(--t-accent) inset; }
+  .preset b { display: block; } .preset small { color: var(--t-muted); }
+  /* window cards */
+  .win h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .win .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .win .now { color: var(--t-muted); font-size: 12px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; padding: 6px 0; }
+  .checks label { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--t-text); }
+  .checks input { accent-color: var(--t-accent); }
+  /* themes */
+  .theme { cursor: pointer; border-radius: 12px; border: 2px solid transparent; padding: 0; overflow: hidden; background: none; font: inherit; text-align: left; }
+  .theme.on { border-color: var(--t-accent); }
+  .theme .pv { height: 110px; padding: 10px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+  .theme .nm { padding: 8px 10px; background: var(--t-panel2); color: var(--t-text); font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--t-border); } th { color: var(--t-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  code { background: var(--t-panel2); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+  .note { color: var(--t-muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<nav id="nav">
+  <div id="brand"><div class="logo">iB</div><div><b>iBrainrot</b><small>unofficial · rotting at the apex</small></div></div>
+  <button data-tab="home">Home</button>
+  <button data-tab="windows">Windows</button>
+  <button data-tab="sounds">Event sounds</button>
+  <button data-tab="story">Story &amp; Radio</button>
+  <button data-tab="race">Race &amp; iRacing</button>
+  <button data-tab="controls">Controls</button>
+  <button data-tab="layout">Layout &amp; Performance</button>
+  <button data-tab="themes">Themes</button>
+  <button data-tab="streaming">Streaming</button>
+  <button data-tab="advanced">Advanced</button>
+  <div class="grow"></div>
+  <div class="ver" id="ver"></div>
+</nav>
+<main>
+  <div id="top"></div>
+  <div id="page"></div>
+</main>
+<script>
+// iBrainrot Hub: the main settings window. Everything here talks to the app through window.hub.
+let S = null, tab = 'home', busy = false, pending = false;
+const $page = document.getElementById('page'), $top = document.getElementById('top');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const J = (v) => esc(JSON.stringify(v));
+const pretty = (a) => (a ? a.replace(/Control/g, 'Ctrl').replace(/\+/g, ' + ') : '');
+const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+
+// ---- control helpers ---------------------------------------------------------------------------
+const tog = (label, attrs, on, hint = '') => `<label class="row tog"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><i></i></label>`;
+const sel = (label, attrs, value, opts, hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><select ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
+const rng = (label, attrs, value, min, max, step, unit = '%', hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="rng"><input type="range" ${attrs} min="${min}" max="${max}" step="${step}" value="${value}"><span class="val" data-unit="${unit}">${value}${unit}</span></span></div>`;
+const btn = (text, action, arg, cls = '') => `<button class="b ${cls}" data-do="${action}" ${arg !== undefined ? `data-arg="${J(arg)}"` : ''}>${text}</button>`;
+const G = (path) => `data-set="${path}"`;
+const W = (id, key, type = '') => `data-win="${esc(id)}" data-key="${key}" ${type ? `data-type="${type}"` : ''}`;
+
+// ---- status -----------------------------------------------------------------------------------
+function statusText() {
+  const c = S.cfg, r = S.runtime;
+  if (r.sleeping) return ['Sleeping until iRacing starts', ''];
+  if (c.showWhen === 'always') return ['Always on', 'live'];
+  if (c.showWhen === 'iracing') return r.iracingRunning ? ['iRacing detected – overlay active', 'live'] : ['Waiting for iRacing…', ''];
+  if (r.preview) return ['Caution preview – overlay showing', 'live'];
+  if (r.platform === 'win32' && r.sim !== 'connected') return ['Waiting for an iRacing session…', ''];
+  return r.flagActive ? ['Caution – overlay showing', 'live'] : ['Green – hidden until the next caution', ''];
+}
+function renderTop() {
+  const [t, cls] = statusText(), r = S.runtime, c = S.cfg;
+  $top.innerHTML = `<span class="pill ${cls}">${esc(t)}</span><span class="pill">Aura ${Number(r.aura).toLocaleString('en')}</span>
+    <span class="pill">${c.windows.length} window${c.windows.length === 1 ? '' : 's'}</span><span class="spacer"></span>
+    ${btn(r.editMode ? 'Lock layout' : 'Edit layout', 'editMode', !r.editMode, r.editMode ? 'primary' : '')}
+    ${btn(r.hidden ? 'Show overlay' : 'Hide overlay', 'hide', !r.hidden)}
+    ${btn(c.allMuted ? 'Unmute everything' : 'Mute everything', 'muteAll', undefined, c.allMuted ? 'on' : '')}`;
+}
+
+// ---- pages ------------------------------------------------------------------------------------
+const P = {};
+
+P.home = () => {
+  const c = S.cfg, L = S.lists;
+  const built = L.PRESETS.filter((p) => !p.custom), custom = L.PRESETS.filter((p) => p.custom);
+  return `<h1>Home</h1><p class="lead">Pick a preset to set everything up at once, or fine-tune any part on the other pages.</p>
+  <div class="card">${sel('Show the overlay', G('showWhen'), c.showWhen, Object.entries(L.SHOW_MODES))}
+    ${tog('Event sounds', G('fx.enabled'), c.fx.enabled, 'Booms, airhorns and voice lines on race events')}
+    ${rng('Overlay opacity', `${G('opacity')} data-type="pct"`, Math.round(num(c.opacity, 1) * 100), 30, 100, 5)}
+    <div class="row"><span>Try everything without iRacing<small>A fake 45-second race: chat, aura and sounds react</small></span><span class="btns">${btn('Simulate a race', 'simulate')}${btn('Preview a caution', 'previewCaution')}</span></div></div>
+  <h2>Presets</h2>
+  <div class="grid">${built.map((p) => {
+    const [name, ...rest] = p.label.split(' – ');
+    return `<button class="preset ${c.activePreset === p.id ? 'on' : ''}" data-do="preset" data-arg="${J(p.id)}"><b>${esc(name)}</b><small>${esc(rest.join(' – '))}</small></button>`;
+  }).join('')}</div>
+  <h2>Your presets</h2>
+  <div class="card">${custom.length ? `<div class="btns" style="margin-bottom:10px">${custom.map((p) => `<button class="b ${c.activePreset === p.id ? 'on' : ''}" data-do="preset" data-arg="${J(p.id)}">Load ${esc(p.label)}</button>`).join('')}</div>` : ''}
+    <div class="row"><span>Save the current setup<small>Windows, positions, sounds, story and radio</small></span><span class="btns">${L.CUSTOM_SLOTS.map((s, i) => btn(`Save as Custom ${i + 1}`, 'saveCustom', s)).join('')}</span></div></div>`;
+};
+
+function sourceOptions() {
+  const L = S.lists, o = [];
+  L.YT_KEYS.forEach((k) => o.push([k, L.SOURCES[k].label]));
+  L.SIM_KEYS.forEach((k) => o.push([k, `${L.SOURCES[k].label} (generated)`]));
+  o.push(['folder', L.SOURCES.folder.label]); o.push(['shuffle', 'Shuffle – random between selected']);
+  return o;
+}
+function winCard(spec, i) {
+  const L = S.lists, rt = S.runtime.windows.find((x) => x.id === spec.id) || {}, id = spec.id;
+  const type = { gameplay: 'Gameplay', feed: 'Feed', chat: 'Live chat', aura: 'Aura meter' }[spec.type] || spec.type;
+  let body = tog('Show', W(id, 'enabled'), spec.enabled);
+  if (spec.type === 'gameplay' || spec.type === 'feed') {
+    body += tog('Sound', `${W(id, 'muted')} data-invert="1"`, !spec.muted);
+    body += rng('Volume', `${W(id, 'volume', 'num')}`, num(spec.volume, 100), 0, 100, 5);
+  }
+  if (spec.type === 'gameplay') {
+    body += sel('Plays', W(id, 'play'), spec.play, sourceOptions());
+    if (spec.play === 'shuffle') {
+      body += `<div class="row" style="display:block"><span>Shuffle between</span><div class="checks">${[...L.YT_KEYS, ...L.SIM_KEYS, 'folder'].map((k) =>
+        `<label><input type="checkbox" data-shuffle="${esc(id)}" data-src="${k}" ${(spec.shuffleFrom || []).includes(k) ? 'checked' : ''}>${esc(L.SOURCES[k].label)}</label>`).join('')}</div></div>`;
+    }
+    body += sel('Switch to something else', W(id, 'switchEvery', 'num'), num(spec.switchEvery, 0), L.SWITCH_CHOICES.map(([l, v]) => [v, l]));
+    body += sel('Video fit', W(id, 'fit'), spec.fit || 'cover', [['cover', 'Fill the window (crop)'], ['contain', 'Fit inside (letterbox)']]);
+    body += tog('Story reader on this window', W(id, 'storyHere'), S.cfg.story.enabled && S.runtime.storyHost === id);
+    body += `<div class="row"><span>Now playing<small>${esc(rt.now ? L.SOURCES[rt.now]?.label : '–')}</small></span>${btn('Switch now', 'switchGameplay', id)}</div>`;
+  }
+  if (spec.type === 'feed') {
+    body += sel('Platform', W(id, 'platform'), spec.platform, Object.entries(L.PLATFORMS).map(([k, p]) => [k, p.label]));
+    body += tog('Auto-scroll', W(id, 'autoAdvance'), spec.autoAdvance);
+    body += sel('Scroll to the next clip', W(id, 'advanceAfter'), String(spec.advanceAfter), [['end', 'When the clip ends'], ['5', 'Every 5 seconds'], ['10', 'Every 10 seconds'], ['20', 'Every 20 seconds'], ['30', 'Every 30 seconds']]);
+    body += rng('Page zoom', `${W(id, 'zoom', 'pct')}`, Math.round(num(spec.zoom, 0.8) * 100), 40, 150, 5);
+    const login = spec.platform === 'instagram' ? (S.runtime.loggedIn.instagram ? '<span class="tag ok">logged in</span>' : '<span class="tag">not logged in – use Edit layout and log in</span>') : '';
+    body += `<div class="row"><span>Next clip ${login}</span>${btn('Next clip', 'nextClip', id)}</div>`;
+  }
+  if (spec.type === 'chat') body += sel('Chat speed', W(id, 'viewers', 'num'), num(spec.viewers, 1000), L.CHAT_SIZES.map(([l, v]) => [v, l]));
+  if (spec.type === 'aura') body += `<div class="row"><span>Aura right now<small>${Number(S.runtime.aura).toLocaleString('en')}</small></span>${btn('Reset to 0', 'resetAura')}</div>`;
+  const title = String(rt.label || type).replace(/^\d+\s*·\s*/, '');
+  return `<div class="card win"><div class="head"><h3>${i + 1}. ${esc(title)} <span class="tag">${esc(type)}</span>
+    <span class="tag ${rt.visible ? 'ok' : 'off'}">${rt.visible ? 'visible' : 'hidden'}</span></h3>
+    <span class="btns">${btn('Up', 'moveWindow', { id, dir: -1 }, 'ghost')}${btn('Down', 'moveWindow', { id, dir: 1 }, 'ghost')}${btn('Remove', 'removeWindow', id, 'ghost danger')}</span></div>${body}</div>`;
+}
+P.windows = () => {
+  const L = S.lists, full = S.cfg.windows.length >= L.MAX_WINDOWS;
+  const add = (label, type, opts) => `<button class="b" data-do="addWindow" data-arg="${J({ type, opts })}" ${full ? 'disabled' : ''}>${esc(label)}</button>`;
+  return `<h1>Windows</h1><p class="lead">Up to ${L.MAX_WINDOWS} windows. New windows open in edit mode so you can drag them into place.</p>
+  <div class="card"><h2 style="margin-top:0">Add a window</h2>
+    <div class="row" style="display:block"><span>Gameplay videos</span><div class="btns" style="margin-top:6px">${L.YT_KEYS.map((k) => add(L.SOURCES[k].label, 'gameplay', { play: k })).join('')}${add('My videos folder', 'gameplay', { play: 'folder' })}</div></div>
+    <div class="row" style="display:block"><span>Generated sims (offline)</span><div class="btns" style="margin-top:6px">${L.SIM_KEYS.map((k) => add(L.SOURCES[k].label, 'gameplay', { play: k })).join('')}</div></div>
+    <div class="row" style="display:block"><span>Shuffle</span><div class="btns" style="margin-top:6px">${add('Shuffle videos', 'gameplay', { play: 'shuffle', shuffleFrom: L.YT_KEYS, switchEvery: 600 })}${add('Shuffle sims', 'gameplay', { play: 'shuffle', shuffleFrom: L.SIM_KEYS, switchEvery: 300 })}${add('Shuffle everything', 'gameplay', { play: 'shuffle', switchEvery: 600 })}</div></div>
+    <div class="row" style="display:block"><span>Feeds</span><div class="btns" style="margin-top:6px">${Object.entries(L.PLATFORMS).map(([k, p]) => add(p.label, 'feed', { platform: k })).join('')}</div></div>
+    <div class="row" style="display:block"><span>Reacts to your race</span><div class="btns" style="margin-top:6px">${add('Live chat', 'chat', { viewers: 1000 })}${add('Aura meter', 'aura')}</div></div>
+  </div>
+  <h2>Your windows</h2>${S.cfg.windows.map(winCard).join('') || '<p class="note">No windows yet – add one above or pick a preset on Home.</p>'}`;
+};
+
+P.sounds = () => {
+  const f = S.cfg.fx;
+  const tests = [['Small tap (1x)', { type: 'incident', amount: 1 }], ['Crash (2x)', { type: 'incident', amount: 2 }], ['Big crash (4x)', { type: 'incident', amount: 4 }],
+    ['Overtake', { type: 'overtake', gained: 1, pos: 5 }], ['Lost a place', { type: 'lostPosition', lost: 1, pos: 6 }], ['Car alongside', { type: 'alongside', side: 'left' }],
+    ['Caution', { type: 'caution' }], ['Green flag', { type: 'green' }], ['Pit in', { type: 'pitIn' }], ['Pit out', { type: 'pitOut' }],
+    ['Personal best', { type: 'bestLap', time: 30.512 }], ['Clean lap', { type: 'cleanLap' }], ['Clean streak', { type: 'cleanStreak', laps: 5 }],
+    ['Lap milestone', { type: 'milestone', lap: 20 }], ['Race start', { type: 'raceStart' }], ['Last lap', { type: 'whiteFlag' }], ['Win', { type: 'checkered', pos: 1 }]];
+  return `<h1>Event sounds</h1><p class="lead">Every sound is synthesized by the app. Each event picks a random combo of sounds.</p>
+  <div class="card">${tog('Event sounds', G('fx.enabled'), f.enabled)}${tog('Voice lines', G('fx.voice'), f.voice, 'Shouted in random silly voices')}
+    ${tog('Screen shake on crashes', G('fx.shake'), f.shake)}
+    ${sel('Brainrot level', G('fx.level'), f.level || 'spicy', [['mild', 'Mild – one sound, fewer voice lines'], ['spicy', 'Spicy – combos and voice lines'], ['unhinged', 'Unhinged – extra chaos and squeaky echoes']])}
+    ${rng('Volume', `${G('fx.volume')} data-type="num"`, num(f.volume, 70), 0, 100, 5)}
+    ${sel('Play them', G('fx.when'), f.when || 'always', [['always', 'Always during a session'], ['overlay', 'Only while the overlay is showing']])}</div>
+  <h2>Try them</h2><div class="card"><div class="btns">${btn('Simulate a race (45 s)', 'simulate', undefined, 'primary')}${tests.map(([l, e]) => btn(l, 'testEvent', e)).join('')}</div>
+  <p class="note">Test sounds also make the chat and aura react.</p></div>`;
+};
+
+P.story = () => {
+  const st = S.cfg.story, r = S.cfg.radio, gws = S.cfg.windows.filter((s) => s.type === 'gameplay');
+  return `<h1>Story &amp; Radio</h1><p class="lead">A story read aloud with big captions on top of a gameplay window, and phonk or lofi in the background.</p>
+  <h2>Story reader</h2><div class="card">${tog('Story reader', G('story.enabled'), st.enabled)}${tog('Voice', `${G('story.muted')} data-invert="1"`, !st.muted, 'Off = captions only')}
+    ${gws.length ? sel('Show on', G('story.windowId'), st.windowId || gws[0].id, gws.map((s) => [s.id, S.runtime.windows.find((x) => x.id === s.id)?.label || s.id])) : '<p class="note">Add a gameplay window to show stories.</p>'}
+    ${sel('Stories', G('story.source'), st.source || 'builtin', [['builtin', 'Built-in stories'], ['reddit', 'Reddit (falls back to built-in if blocked)']])}
+    ${sel('Speed', `${G('story.rate')} data-type="num"`, num(st.rate, 1.1), [[1, 'Normal'], [1.1, 'A bit faster'], [1.15, 'Fast'], [1.3, 'Faster']])}
+    ${rng('Voice volume', `${G('story.volume')} data-type="num"`, num(st.volume, 100), 0, 100, 5)}
+    <div class="row"><span>Skip to another story</span>${btn('Next story', 'nextStory')}</div></div>
+  <h2>Radio</h2><div class="card">${sel('Station', G('radio.station'), r.station, [['off', 'Off'], ...Object.entries(S.lists.RADIO)])}
+    ${tog('Sound', `${G('radio.muted')} data-invert="1"`, !r.muted)}${rng('Volume', `${G('radio.volume')} data-type="num"`, num(r.volume, 35), 0, 100, 5)}
+    <div class="row"><span>Another stream</span>${btn('Next stream', 'nextStream')}</div></div>`;
+};
+
+P.race = () => {
+  const c = S.cfg, r = S.runtime, win = r.platform === 'win32';
+  const simTxt = { connected: 'Connected to an iRacing session', disconnected: 'iRacing open, not in a session', nosim: 'Not detected', noflags: 'Connected (no flag data)' }[r.sim] || r.sim;
+  return `<h1>Race &amp; iRacing</h1><p class="lead">When the overlay shows, and how the app follows iRacing.</p>
+  <div class="card"><div class="row"><span>iRacing<small>${win ? (r.iracingRunning ? 'The sim is running' : 'The sim is not running') : 'Detection only works on Windows'}</small></span><span class="tag ${r.iracingRunning ? 'ok' : ''}">${r.iracingRunning ? 'running' : 'not running'}</span></div>
+    <div class="row"><span>Live race data<small>Used for cautions, chat, aura and sounds</small></span><span class="tag ${r.sim === 'connected' ? 'ok' : ''}">${esc(simTxt)}</span></div></div>
+  <h2>Showing the overlay</h2><div class="card">${sel('Show the overlay', G('showWhen'), c.showWhen, Object.entries(S.lists.SHOW_MODES))}
+    ${sel('In caution mode, hide at', G('cautionHideAt'), c.cautionHideAt || 'green', [['green', 'The green flag'], ['onetogo', 'One lap to green (focus on the restart)']])}
+    <div class="row"><span>See what a caution looks like</span>${btn('Preview a caution (20 s)', 'previewCaution')}</div></div>
+  <h2>Starting up</h2><div class="card">${tog('Launch with iRacing', G('launchWithIRacing'), c.launchWithIRacing, 'Starts with Windows and sleeps in the tray – no windows – until the sim starts')}
+    ${tog('Start with Windows', G('startWithWindows'), c.startWithWindows)}</div>
+  <h2>Feeds during races</h2><div class="card">${sel('When "scroll when the clip ends": clip counts as finished after', `${G('feedPlaysPerVideo')} data-type="num"`, num(c.feedPlaysPerVideo, 1), [[1, '1 play'], [2, '2 plays'], [3, '3 plays']])}
+    ${sel('Skip clips longer than', `${G('feedMaxSecondsPerVideo')} data-type="num"`, num(c.feedMaxSecondsPerVideo, 45), [[0, 'Never skip'], [30, '30 seconds'], [45, '45 seconds'], [60, '1 minute'], [90, '90 seconds']])}</div>`;
+};
+
+P.controls = () => {
+  const c = S.cfg, A = S.lists.ACTIONS;
+  return `<h1>Controls</h1><p class="lead">Every action can have a keyboard shortcut and a button on your wheel or button box. Click Change, then press what you want.</p>
+  <div class="card"><table><tr><th>Action</th><th>Keyboard</th><th>Wheel / button box</th><th></th></tr>
+  ${Object.entries(A).map(([k, label]) => {
+    const b = c.buttons?.[k];
+    return `<tr><td>${esc(label)}</td><td>${c.hotkeys?.[k] ? `<code>${esc(pretty(c.hotkeys[k]))}</code>` : '<span class="note">not set</span>'}</td>
+      <td>${b ? `<code>${esc(b.name || 'Controller')} – button ${b.index + 1}</code>` : '<span class="note">not set</span>'}</td><td>${btn('Change', 'bind', k)}</td></tr>`;
+  }).join('')}</table>
+  <p class="note">Wheel buttons are read by the overlay windows, so they work while the overlay is showing. iRacing still receives the button – pick one that does nothing in the sim.</p></div>`;
+};
+
+P.layout = () => {
+  const c = S.cfg, L = S.lists;
+  return `<h1>Layout &amp; Performance</h1><p class="lead">Arrange the windows, choose the screen, and keep the GPU free for iRacing.</p>
+  <h2>Auto-arrange</h2><div class="card">
+    ${sel('On screen', `${G('arrange.display')} data-type="num"`, c.arrange?.display || L.displays[0]?.id, L.displays.map((d) => [d.id, d.label]))}
+    <div class="row"><span>Arrange all windows</span><span class="btns">${btn('Sides – keep the middle free', 'arrange', 'sides')}${btn('Bottom row', 'arrange', 'bottom')}${btn('Top row', 'arrange', 'top')}${btn('Grid', 'arrange', 'grid')}</span></div>
+    <div class="row"><span>Move windows by hand<small>Drag the coloured bar, resize from the edges</small></span>${btn(S.runtime.editMode ? 'Lock layout' : 'Edit layout', 'editMode', !S.runtime.editMode, S.runtime.editMode ? 'primary' : '')}</div>
+    <div class="row"><span>Start over</span>${btn('Reset window positions', 'resetPositions')}</div></div>
+  <h2>Look</h2><div class="card">${rng('Overlay opacity', `${G('opacity')} data-type="pct"`, Math.round(num(c.opacity, 1) * 100), 30, 100, 5)}</div>
+  <h2>Performance</h2><div class="card">${tog('Performance mode', G('performance'), c.performance, 'Lower YouTube quality and 30 fps sims. Hidden windows always pause.')}</div>`;
+};
+
+function chatPreview(t) {
+  const v = t.vars, n = t.names || ['#ff6b6b', '#4dabf7', '#69db7c'];
+  return `<div class="pv" style="background:${v.bg};color:${v.text};font-family:${esc(v.font)};font-size:12px">
+    <div style="display:flex;gap:6px;align-items:center;font-weight:700"><span style="background:${v.live};color:#fff;border-radius:3px;padding:0 5px;font-size:10px">LIVE</span>Chat</div>
+    <div><b style="color:${n[0]}">apex_goblin</b>: HE'S HIM</div><div><b style="color:${n[1 % n.length]}">turbo_otter</b>: <span style="color:${v.at}">@apex_goblin</span> real</div>
+    <div style="background:${v.good};border-left:3px solid ${v.goodline};padding:1px 5px;font-weight:700">Gained a place – now P8</div></div>`;
+}
+function auraPreview(t) {
+  const v = t.vars, col = (t.ranks && t.ranks[5]) || '#6c5ce7';
+  return `<div class="pv" style="background:${v.bg};color:${v.text};font-family:${esc(v.font)};align-items:center;justify-content:center;
+    background-image:radial-gradient(ellipse at 50% 130%, ${col} 0%, transparent ${v.glow});">
+    <div style="font-size:10px;letter-spacing:.3em;color:${v.label};font-weight:800">AURA</div>
+    <div style="font-size:34px;font-weight:900;line-height:1;text-shadow:0 0 ${v.shadow} ${col}">${t.upper ? '6500' : '6,500'}</div>
+    <div style="font-size:12px;font-weight:800;color:${col}">HIM</div></div>`;
+}
+function appPreview(t) {
+  const v = t.vars;
+  return `<div class="pv" style="background:${v.bg};color:${v.text};font-family:${esc(v.font)};flex-direction:row;gap:8px">
+    <div style="width:46px;background:${v.panel};border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:5px">
+      <div style="height:8px;border-radius:3px;background:${v.accent}"></div><div style="height:6px;border-radius:3px;background:${v.panel2}"></div><div style="height:6px;border-radius:3px;background:${v.panel2}"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:6px"><div style="background:${v.panel};border:1px solid ${v.border};border-radius:6px;padding:6px;font-size:11px">Settings</div>
+      <div style="display:flex;gap:6px"><span style="background:${v.accent};color:#fff;border-radius:5px;padding:2px 8px;font-size:11px">On</span><span style="background:${v.panel2};border-radius:5px;padding:2px 8px;font-size:11px;color:${v.muted}">Off</span></div>
+      <div style="height:6px;border-radius:3px;background:linear-gradient(90deg, ${v.accent}, ${v.accent2})"></div></div></div>`;
+}
+P.themes = () => {
+  const T = window.BR_THEMES, th = S.cfg.theme || {};
+  const grid = (kind, cur, preview) => `<div class="grid small">${Object.entries(T[kind]).map(([id, t]) =>
+    `<button class="theme ${cur === id ? 'on' : ''}" data-theme-kind="${kind}" data-theme-id="${id}">${preview(t)}<div class="nm">${esc(t.label)}</div></button>`).join('')}</div>`;
+  return `<h1>Themes</h1><p class="lead">Pick a look for the app, the live chat and the aura meter. Changes apply instantly – OBS sources follow too.</p>
+  <h2>App (this window, edit-mode frames, dialogs)</h2>${grid('app', th.app || 'brainrot', appPreview)}
+  <h2>Live chat</h2>${grid('chat', th.chat || 'dark', chatPreview)}
+  <h2>Aura meter</h2>${grid('aura', th.aura || 'glow', auraPreview)}`;
+};
+
+P.streaming = () => {
+  const c = S.cfg, base = `http://127.0.0.1:${S.runtime.serverPort}`;
+  return `<h1>Streaming</h1><p class="lead">Show the brainrot on your stream with OBS.</p>
+  <div class="card">${tog('OBS mode', G('obsMode'), c.obsMode, 'Makes the overlay windows capturable with OBS Window Capture (needed for feeds)')}
+    <div class="row"><span>Browser-source links page<small>Opens in your browser, with copy buttons</small></span>${btn('Open OBS links', 'openObs')}</div></div>
+  <h2>Browser sources</h2><div class="card"><table><tr><th>Window</th><th>Link for OBS (Sources → + → Browser)</th></tr>
+  ${c.windows.map((s) => {
+    const rt = S.runtime.windows.find((x) => x.id === s.id);
+    const url = `${base}/obs.html?id=${encodeURIComponent(s.id)}`;
+    return `<tr><td>${esc(rt?.label || s.id)}</td><td>${s.type === 'feed' ? '<span class="note">Feeds can\'t run inside OBS – use OBS mode + Window Capture</span>'
+      : `<code>${esc(url)}</code> <button class="b ghost" data-copy="${esc(url)}">Copy</button>`}</td></tr>`;
+  }).join('')}</table></div>`;
+};
+
+P.advanced = () => `<h1>Advanced</h1><p class="lead">Files, logs and restarting.</p>
+  <div class="card"><div class="row"><span>Settings file<small>Everything in this window is stored here</small></span>${btn('Open settings file', 'openSettingsFile')}</div>
+    <div class="row"><span>Error log<small>Send this if something goes wrong</small></span>${btn('Open log file', 'openLog')}</div>
+    <div class="row"><span>Your own videos<small>Used by "My videos folder"</small></span>${btn('Open videos folder', 'openVideos')}</div>
+    <div class="row"><span>Restart the app<small>Re-reads the settings file</small></span>${btn('Reload', 'reload')}</div>
+    <div class="row"><span>Close everything</span>${btn('Quit iBrainrot', 'quit', undefined, 'danger')}</div></div>
+  <p class="note">Version ${esc(S.runtime.version)} · ${esc(S.runtime.platform)} · local server port ${esc(S.runtime.serverPort)}</p>`;
+
+// ---- rendering & events -----------------------------------------------------------------------
+function render() {
+  if (!S) return;
+  if (busy) { pending = true; return; }
+  pending = false;
+  window.applyBrTheme && applyBrTheme('app', S.cfg.theme?.app || 'brainrot');
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  document.getElementById('ver').textContent = `v${S.runtime.version}`;
+  renderTop();
+  const y = $page.scrollTop;
+  $page.innerHTML = P[tab]();
+  $page.scrollTop = y;
+}
+
+function valueOf(el) {
+  if (el.type === 'checkbox') return el.dataset.invert ? !el.checked : el.checked;
+  const t = el.dataset.type;
+  if (t === 'num') return Number(el.value);
+  if (t === 'pct') return Number(el.value) / 100;
+  return el.value;
+}
+
+document.addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset.shuffle) {
+    const spec = S.cfg.windows.find((s) => s.id === el.dataset.shuffle);
+    const set = new Set(spec?.shuffleFrom || []); if (el.checked) set.add(el.dataset.src); else set.delete(el.dataset.src);
+    await hub.win(el.dataset.shuffle, 'shuffleFrom', [...set]); return;
+  }
+  if (el.dataset.set) await hub.set(el.dataset.set, valueOf(el));
+  else if (el.dataset.win) await hub.win(el.dataset.win, el.dataset.key, valueOf(el));
+});
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.type === 'range') { const out = el.parentElement.querySelector('.val'); if (out) out.textContent = el.value + (out.dataset.unit || ''); }
+});
+document.addEventListener('pointerdown', (e) => { if (e.target.type === 'range') busy = true; });
+document.addEventListener('pointerup', () => { if (busy) { busy = false; if (pending) setTimeout(render, 50); } });
+document.addEventListener('focusin', (e) => { if (e.target.tagName === 'SELECT') busy = true; });
+document.addEventListener('focusout', (e) => { if (e.target.tagName === 'SELECT') { busy = false; if (pending) setTimeout(render, 50); } });
+
+document.addEventListener('click', async (e) => {
+  const nav = e.target.closest('#nav button[data-tab]');
+  if (nav) { tab = nav.dataset.tab; render(); $page.scrollTop = 0; return; }
+  const th = e.target.closest('[data-theme-kind]');
+  if (th) { if (th.dataset.themeKind === 'app') applyBrTheme('app', th.dataset.themeId); await hub.set(`theme.${th.dataset.themeKind}`, th.dataset.themeId); return; }
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = 'Copied'; } catch { cp.textContent = 'Copy failed'; } return; }
+  const b = e.target.closest('[data-do]');
+  if (b) {
+    if (b.dataset.do === 'removeWindow' && !confirm('Remove this window?')) return;
+    if (b.dataset.do === 'quit' && !confirm('Quit iBrainrot?')) return;
+    const arg = b.dataset.arg !== undefined ? JSON.parse(b.dataset.arg) : undefined;
+    const r = await hub.do(b.dataset.do, arg);
+    if (r && !r.ok && r.message) alert(r.message);
+  }
+});
+
+hub.onState((s) => { S = s; render(); });
+hub.state().then((s) => { S = s; render(); });
+</script>
+</body>
+</html>

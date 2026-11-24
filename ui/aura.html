@@ -1,0 +1,85 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>aura</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--t-bg, #0e0e14); color: var(--t-text, #fff);
+    font-family: var(--t-font, system-ui, "Segoe UI", sans-serif); }
+  #box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 120%, var(--glow, #6c5ce7) 0%, transparent var(--t-glow, 70%)); transition: background .6s; }
+  #label { font-size: clamp(10px, 7vh, 16px); font-weight: 800; letter-spacing: .3em; color: var(--t-label, rgba(255,255,255,.75)); }
+  #num { font-size: clamp(26px, 36vh, 72px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 var(--t-shadow, 18px) var(--glow, #6c5ce7); }
+  #rank { margin-top: 4px; font-size: clamp(11px, 9vh, 20px); font-weight: 800; color: var(--glow, #6c5ce7);
+    text-transform: uppercase; letter-spacing: .06em; }
+  .upper #num, .upper #label { text-transform: uppercase; letter-spacing: .12em; }
+  .pop { position: absolute;  .pop { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); font-weight: 900;
+    font-size: clamp(12px, 11vh, 24px); white-space: nowrap; pointer-events: none; animation: up 1.6s ease-out forwards;
+    text-shadow: 0 2px 0 #000, 0 0 12px rgba(0,0,0,.6); }
+  .pop.plus { color: #63f5a0; } .pop.minus { color: #ff6b6b; }
+  @keyframes up { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.7); }
+    15% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px) scale(1); } }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+</style>
+<script src="themes.js"></script>
+</head>
+<body>
+  <div id="box"><div id="label">AURA</div><div id="num">0</div><div id="rank">NPC</div></div>
+<script>
+// Aura meter. The app sends { total, delta, reason } whenever aura changes.
+const RANKS = [
+  [-Infinity, 'negative aura 💀', '#ff4d4d'], [-2000, 'certified NPC', '#ff8a5c'], [0, 'NPC', '#9aa0b4'],
+  [1000, 'mid', '#7ed6df'], [3000, 'kinda him', '#4dabf7'], [6000, 'HIM', '#6c5ce7'], [10000, 'SIGMA', '#e056fd'],
+  [20000, 'FINAL BOSS', '#ffd23f'], [40000, 'UNIVERSAL AURA', '#ff9ff3'],
+];
+let shown = 0, target = 0, raf = null;
+const numEl = document.getElementById('num');
+
+// Theme: a theme may bring its own colour for each rank.
+let rankColors = null;
+window.setAuraTheme = (id) => {
+  const t = window.applyBrTheme && applyBrTheme('aura', id);
+  rankColors = t && t.ranks ? t.ranks : null;
+  document.documentElement.classList.toggle('upper', !!(t && t.upper));
+  render();
+};
+function rankFor(v) { let r = RANKS[0], i = 0; RANKS.forEach((x, k) => { if (v >= x[0]) { r = x; i = k; } }); return [r[0], r[1], rankColors ? rankColors[i] : r[2]]; }
+function render() {
+  numEl.textContent = Math.round(shown).toLocaleString();
+  const [, name, color] = rankFor(shown);
+  document.getElementById('rank').textContent = name;
+  document.documentElement.style.setProperty('--glow', color);
+}
+function tween() {
+  const diff = target - shown;
+  shown += Math.abs(diff) < 2 ? diff : diff * 0.12;
+  render();
+  raf = Math.abs(target - shown) > 0.5 ? requestAnimationFrame(tween) : null;
+}
+
+setAuraTheme(new URLSearchParams(location.search).get('theme') || 'glow');
+window.onAura = (a) => {
+  if (!a) return;
+  target = a.total;
+  if (a.reset) { shown = target; render(); return; }
+  if (a.delta) {
+    const p = document.createElement('div');
+    p.className = `pop ${a.delta > 0 ? 'plus' : 'minus'}`;
+    p.textContent = `${a.delta > 0 ? '+' : ''}${a.delta.toLocaleString()}${a.reason ? ' ' + a.reason : ''}`;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1700);
+    if (a.delta < 0) { const b = document.getElementById('box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+  }
+  if (!raf) raf = requestAnimationFrame(tween);
+};
+render();
+
+if (new URLSearchParams(location.search).get('sse')) {
+  const es = new EventSource('/events');
+  es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'aura') window.onAura(d.aura); if (d.kind === 'theme' && d.aura) setAuraTheme(d.aura); };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,496 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>sims</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07070c; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Endless, offline "satisfying" simulations. Every round is randomised; nothing repeats exactly.
+// ?sim=ring | logo | sand | plinko | marbles
+const QS = new URLSearchParams(location.search);
+const SIM = QS.get('sim') || 'ring';
+const FPS = Number(QS.get('fps')) || 60; // performance mode renders at 30
+let paused = false;
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+
+const TAU = Math.PI * 2;
+const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- Sound: tiny synth, rate-limited so busy scenes don't turn into noise --------------------
+const AC = new AudioContext();
+const master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
+const PENTA = [0, 2, 4, 7, 9];
+const noteHz = (i, base = 220) => base * Math.pow(2, (Math.floor(i / 5) * 12 + PENTA[((i % 5) + 5) % 5]) / 12);
+let soundBudget = 0;
+setInterval(() => { soundBudget = 6; }, 100);
+function tone(freq, dur = 0.12, type = 'sine', vol = 0.12) {
+  if (soundBudget-- <= 0) return;
+  if (AC.state === 'suspended') AC.resume();
+  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.05);
+}
+function chord(base, notes = [0, 4, 7, 12], step = 0.07) {
+  notes.forEach((n, i) => setTimeout(() => tone(base * Math.pow(2, n / 12), 0.35, 'triangle', 0.1), i * step * 1000));
+}
+
+// ---- Shared physics: circle vs line segment --------------------------------------------------
+function collideSeg(b, s, rest = 0.35, fric = 0.998) {
+  const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+  const t = clamp(((b.x - s.x1) * dx + (b.y - s.y1) * dy) / (dx * dx + dy * dy), 0, 1);
+  const px = s.x1 + t * dx, py = s.y1 + t * dy;
+  let nx = b.x - px, ny = b.y - py;
+  const d = Math.hypot(nx, ny);
+  if (d >= b.r || d === 0) return 0;
+  nx /= d; ny /= d;
+  b.x = px + nx * b.r; b.y = py + ny * b.r;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn >= 0) return 0;
+  b.vx -= (1 + rest) * vn * nx; b.vy -= (1 + rest) * vn * ny;
+  b.vx *= fric; b.vy *= fric;
+  return -vn;
+}
+function collideBalls(a, b, rest = 0.9) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = a.r + b.r;
+  if (d >= min || d === 0) return 0;
+  const nx = dx / d, ny = dy / d, push = (min - d) / 2;
+  a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+  const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (rel >= 0) return 0;
+  const j = -(1 + rest) * rel / 2;
+  a.vx -= j * nx; a.vy -= j * ny; b.vx += j * nx; b.vy += j * ny;
+  return -rel;
+}
+
+function label(text, x, y, size, color = '#fff', align = 'center') {
+  ctx.font = `800 ${size}px system-ui, "Segoe UI", sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(2, size / 7); ctx.strokeStyle = 'rgba(0,0,0,.85)';
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+let particles = [];
+function burst(x, y, hue, n = 24, speed = 1) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(TAU), s = rnd(60, 260) * speed;
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.5, 1.1), hue });
+  }
+}
+function stepParticles(dt) {
+  for (const p of particles) { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+  particles = particles.filter((p) => p.life > 0);
+  for (const p of particles) {
+    ctx.fillStyle = `hsla(${p.hue},95%,65%,${clamp(p.life, 0, 1)})`;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+}
+
+// ======================================================================================
+// 1. Ring escape – balls bounce inside spinning rings and break out through the gaps
+// ======================================================================================
+function RingEscape() {
+  let rings, balls, cx, cy, R, hue0, lastPop, popped, doneAt;
+  function reset() {
+    cx = W / 2; cy = H / 2; R = Math.min(W, H) * 0.46; hue0 = rnd(360);
+    const n = Math.floor(rnd(9, 15));
+    rings = [];
+    for (let i = 0; i < n; i++) {
+      rings.push({ r: R * (0.2 + 0.8 * i / (n - 1)), rot: rnd(TAU), speed: rnd(0.35, 1.4) * (i % 2 ? 1 : -1),
+        gap: rnd(0.45, 0.8), hue: (hue0 + i * 360 / n) % 360, idx: i });
+    }
+    const a = rnd(TAU), s = R * rnd(0.7, 1.0);
+    balls = [{ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: R * 0.035, hue: hue0, trail: [] }];
+    lastPop = performance.now(); popped = 0; doneAt = 0;
+  }
+  reset();
+  this.reset = reset;
+  this.step = (dt) => {
+    const g = R * 0.9, lw = Math.max(3, R * 0.018);
+    for (const ring of rings) {
+      ring.rot = (ring.rot + ring.speed * dt) % TAU;
+      if (performance.now() - lastPop > 12000) ring.gap = Math.min(2.2, ring.gap + 0.08 * dt); // keep it moving
+    }
+    for (const b of balls) {
+      b.vy += g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      const dx = b.x - cx, dy = b.y - cy, dist = Math.hypot(dx, dy);
+      // Rings the ball has crossed burst.
+      for (const ring of rings.slice()) {
+        if (dist - b.r > ring.r + lw && b.inside === ring) {
+          rings.splice(rings.indexOf(ring), 1); popped++; lastPop = performance.now();
+          burst(cx + Math.cos(Math.atan2(dy, dx)) * ring.r, cy + Math.sin(Math.atan2(dy, dx)) * ring.r, ring.hue, 40);
+          chord(noteHz(popped + 5, 196));
+          if (balls.length < 48) {
+            const a = rnd(TAU), s = R * 0.8;
+            balls.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: b.r, hue: ring.hue, trail: [] });
+          }
+        }
+      }
+      const ring = rings.find((r) => r.r + lw / 2 >= dist - b.r * 0.2);
+      b.inside = ring || null;
+      if (!ring) continue;
+      if (dist + b.r > ring.r - lw / 2) {
+        let rel = (Math.atan2(dy, dx) - ring.rot) % TAU; if (rel < 0) rel += TAU;
+        if (rel < ring.gap) continue; // slipping through the gap
+        const nx = dx / dist, ny = dy / dist, vn = b.vx * nx + b.vy * ny;
+        if (vn > 0) {
+          b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny;
+          const sp = Math.hypot(b.vx, b.vy), min = R * 0.75;
+          if (sp < min) { b.vx *= min / sp; b.vy *= min / sp; }
+          tone(noteHz(ring.idx + 3, 196), 0.14, 'triangle', 0.08);
+        }
+        const back = ring.r - lw / 2 - b.r;
+        b.x = cx + nx * back; b.y = cy + ny * back;
+      }
+    }
+    balls = balls.filter((b) => b.y < H + 50 && b.x > -50 && b.x < W + 50);
+    if ((!rings.length || !balls.length) && !doneAt) doneAt = performance.now();
+    if (doneAt && performance.now() - doneAt > 2500) reset();
+
+    ctx.fillStyle = '#07070c'; ctx.fillRect(0, 0, W, H);
+    ctx.lineCap = 'round';
+    for (const ring of rings) {
+      ctx.strokeStyle = `hsl(${ring.hue},90%,60%)`; ctx.lineWidth = lw;
+      ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(cx, cy, ring.r, ring.rot + ring.gap, ring.rot + TAU); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    for (const b of balls) {
+      b.trail.push([b.x, b.y]); if (b.trail.length > 14) b.trail.shift();
+      b.trail.forEach(([x, y], i) => {
+        ctx.fillStyle = `hsla(${b.hue},100%,70%,${i / b.trail.length * 0.5})`;
+        ctx.beginPath(); ctx.arc(x, y, b.r * i / b.trail.length, 0, TAU); ctx.fill();
+      });
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill();
+    }
+    stepParticles(dt);
+    label(`${rings.length} rings left`, W / 2, 34, Math.max(18, W * 0.065));
+    label(`${balls.length} ball${balls.length === 1 ? '' : 's'}`, W / 2, H - 34, Math.max(14, W * 0.05), '#ffd23f');
+  };
+}
+
+// ======================================================================================
+// 2. Bouncing logo – will it ever hit the corner?
+// ======================================================================================
+function BouncingLogo() {
+  let x, y, vx, vy, w, h, hue, walls = 0, corners = 0, nearMiss = 0, lastX = -1e9, lastY = -1e9, flash = 0;
+  function reset() {
+    w = Math.min(W, H) * 0.42; h = w * 0.42;
+    x = rnd(0, W - w); y = rnd(0, H - h);
+    const s = Math.min(W, H) * rnd(0.28, 0.38), a = rnd(0.5, 1.07);
+    vx = Math.cos(a) * s * (Math.random() < 0.5 ? -1 : 1); vy = Math.sin(a) * s * (Math.random() < 0.5 ? -1 : 1);
+    hue = rnd(360);
+  }
+  reset();
+  this.reset = () => { reset(); };
+  this.step = (dt) => {
+    x += vx * dt; y += vy * dt;
+    const now = performance.now();
+    let hitX = false, hitY = false;
+    if (x <= 0) { x = 0; vx = Math.abs(vx); hitX = true; }
+    if (x + w >= W) { x = W - w; vx = -Math.abs(vx); hitX = true; }
+    if (y <= 0) { y = 0; vy = Math.abs(vy); hitY = true; }
+    if (y + h >= H) { y = H - h; vy = -Math.abs(vy); hitY = true; }
+    if (hitX) lastX = now;
+    if (hitY) lastY = now;
+    if (hitX || hitY) {
+      walls++; hue = (hue + rnd(60, 160)) % 360;
+      const gap = Math.abs(lastX - lastY);
+      if (gap < 60) {
+        corners++; flash = 2.5;
+        burst(x + w / 2, y + h / 2, hue, 120, 1.6);
+        chord(392, [0, 4, 7, 12, 16, 19, 24], 0.06);
+      } else if (gap < 350) {
+        nearMiss++; tone(180, 0.25, 'sawtooth', 0.05);
+      } else tone(noteHz(walls % 10, 330), 0.1, 'square', 0.04);
+    }
+    ctx.fillStyle = flash > 0 ? `hsl(${hue},70%,${8 + flash * 6}%)` : '#07070c';
+    ctx.fillRect(0, 0, W, H);
+    flash = Math.max(0, flash - dt);
+    // the logo: an original "BRAINROT" pill
+    ctx.save(); ctx.translate(x, y);
+    ctx.fillStyle = `hsl(${hue},90%,55%)`;
+    ctx.beginPath(); ctx.roundRect(0, 0, w, h, h / 2); ctx.fill();
+    ctx.fillStyle = '#0b0b12';
+    ctx.font = `900 italic ${h * 0.42}px system-ui, "Segoe UI", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('BRAINROT', w / 2, h * 0.47);
+    ctx.font = `700 ${h * 0.15}px system-ui, "Segoe UI", sans-serif`;
+    ctx.fillText('★ certified ★', w / 2, h * 0.8);
+    ctx.restore();
+    stepParticles(dt);
+    if (flash > 0) label('CORNER!!!', W / 2, H / 2, Math.max(30, W * 0.14), '#ffd23f');
+    label(`corners: ${corners}`, W / 2, 30, Math.max(16, W * 0.055));
+    label(`walls ${walls} · near misses ${nearMiss}`, W / 2, H - 26, Math.max(12, W * 0.038), '#bbb');
+  };
+}
+
+// ======================================================================================
+// 3. Falling sand – pours, fills, drains, repeat
+// ======================================================================================
+function FallingSand() {
+  let cols, rows, grid, img, off, octx, spouts, hue, draining, noise;
+  function reset() {
+    cols = 110; rows = Math.max(60, Math.round(cols * H / W));
+    grid = new Uint16Array(cols * rows);
+    off = document.createElement('canvas'); off.width = cols; off.height = rows;
+    octx = off.getContext('2d'); img = octx.createImageData(cols, rows);
+    hue = rnd(360); draining = false;
+    spouts = Array.from({ length: Math.floor(rnd(1, 4)) }, () => ({ x: rnd(cols), v: rnd(8, 22) * (Math.random() < 0.5 ? -1 : 1), hueOff: rnd(120) }));
+  }
+  reset();
+  this.reset = reset;
+  // soft "pouring" hiss
+  const buf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate), d = buf.getChannelData(0);
+  let last = 0; for (let i = 0; i < d.length; i++) { last = (last + (Math.random() * 2 - 1) * 0.02) * 0.995; d[i] = last * 8; }
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+  noise = AC.createGain(); noise.gain.value = 0;
+  src.connect(lp).connect(noise).connect(master); src.start();
+
+  const idx = (x, y) => y * cols + x;
+  function update(dt) {
+    hue = (hue + 12 * dt) % 360;
+    if (!draining) {
+      for (const s of spouts) {
+        s.x += s.v * dt; if (s.x < 2 || s.x > cols - 3) s.v *= -1;
+        for (let k = 0; k < 7; k++) {
+          const x = clamp(Math.round(s.x + rnd(-3.5, 3.5)), 0, cols - 1);
+          if (!grid[idx(x, 0)]) grid[idx(x, 0)] = 1 + Math.floor((hue + s.hueOff) % 360);
+        }
+      }
+    } else {
+      for (let x = 0; x < cols; x++) grid[idx(x, rows - 1)] = 0; // open the floor
+    }
+    for (let y = rows - 2; y >= 0; y--) {
+      const ltr = Math.random() < 0.5;
+      for (let i = 0; i < cols; i++) {
+        const x = ltr ? i : cols - 1 - i, c = grid[idx(x, y)];
+        if (!c) continue;
+        if (!grid[idx(x, y + 1)]) { grid[idx(x, y + 1)] = c; grid[idx(x, y)] = 0; continue; }
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        for (const dx of [dir, -dir]) {
+          const nx = x + dx;
+          if (nx >= 0 && nx < cols && !grid[idx(nx, y + 1)]) { grid[idx(nx, y + 1)] = c; grid[idx(x, y)] = 0; break; }
+        }
+      }
+    }
+    let filled = 0; for (let i = 0; i < grid.length; i++) if (grid[i]) filled++;
+    const ratio = filled / grid.length;
+    if (!draining && ratio > 0.62) { draining = true; chord(262, [0, 7, 12, 19]); }
+    if (draining && ratio < 0.01) { draining = false; spouts.forEach((s) => { s.hueOff = rnd(160); }); tone(523, 0.3, 'triangle', 0.08); }
+    noise.gain.setTargetAtTime(draining ? 0.05 : 0.025, AC.currentTime, 0.3);
+    return ratio;
+  }
+  this.step = (dt) => {
+    const ratio = update(dt);
+    const data = img.data;
+    for (let i = 0; i < grid.length; i++) {
+      const c = grid[i], p = i * 4;
+      if (!c) { data[p] = 7; data[p + 1] = 7; data[p + 2] = 12; data[p + 3] = 255; continue; }
+      const h = (c - 1) / 60, s = 0.85, l = 0.55 + ((i * 2654435761) % 7) / 100;
+      const k = (n) => (n + h) % 6, f = (n) => l - l * s * Math.max(0, Math.min(k(n), 4 - k(n), 1));
+      data[p] = f(5) * 255; data[p + 1] = f(3) * 255; data[p + 2] = f(1) * 255; data[p + 3] = 255;
+    }
+    octx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, W, H);
+    label(draining ? 'DRAINING…' : `${Math.round(ratio / 0.62 * 100)}% full`, W / 2, 30, Math.max(16, W * 0.055));
+  };
+}
+
+// ======================================================================================
+// 4. Plinko – balls drop through pegs into multiplier buckets
+// ======================================================================================
+function Plinko() {
+  let pegs, balls, buckets, rowsN, spacing, pegR, ballR, top, aura, dropT, lastHit, bucketY;
+  const MULTS = [100, 25, 8, 3, 1.5, 0.5, 0.2, 0.5, 1.5, 3, 8, 25, 100];
+  function reset() {
+    rowsN = 12; spacing = Math.min(W / (rowsN + 2), (H * 0.72) / (rowsN + 1));
+    pegR = spacing * 0.09; ballR = spacing * 0.2;
+    top = Math.max(H * 0.12, (H - (rowsN + 1) * spacing) / 2 + spacing * 0.5); // centre the board vertically
+    pegs = [];
+    for (let r = 0; r < rowsN; r++) {
+      const n = r + 3, y = top + r * spacing, x0 = W / 2 - (n - 1) * spacing / 2;
+      for (let i = 0; i < n; i++) pegs.push({ x: x0 + i * spacing, y, row: r, glow: 0 });
+    }
+    bucketY = top + rowsN * spacing;
+    const n = rowsN + 1, x0 = W / 2 - n * spacing / 2;
+    buckets = MULTS.slice(0, n).map((m, i) => ({ x: x0 + i * spacing, w: spacing, m, glow: 0 }));
+    balls = []; aura = 0; dropT = 0;
+  }
+  reset();
+  this.reset = reset;
+  this.step = (dt) => {
+    dropT -= dt;
+    if (dropT <= 0 && balls.length < 30) {
+      dropT = rnd(0.35, 0.8);
+      balls.push({ x: W / 2 + rnd(-spacing * 0.4, spacing * 0.4), y: top - spacing, vx: 0, vy: 0, r: ballR, hue: rnd(360) });
+    }
+    const g = spacing * 14, sub = 3;
+    for (let s = 0; s < sub; s++) {
+      const h = dt / sub;
+      for (const b of balls) {
+        b.vy += g * h; b.x += b.vx * h; b.y += b.vy * h;
+        for (const p of pegs) {
+          const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy), min = b.r + pegR;
+          if (d < min && d > 0) {
+            const nx = dx / d, ny = dy / d; b.x = p.x + nx * min; b.y = p.y + ny * min;
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) {
+              b.vx -= 1.45 * vn * nx; b.vy -= 1.45 * vn * ny; b.vx += rnd(-1, 1) * spacing * 0.6;
+              p.glow = 1; tone(noteHz(p.row, 330), 0.06, 'sine', 0.05);
+            }
+          }
+        }
+      }
+    }
+    for (const b of balls) {
+      if (b.y > bucketY + spacing * 0.3 && !b.done) {
+        b.done = true;
+        const bk = buckets.find((k) => b.x >= k.x && b.x < k.x + k.w) || buckets[b.x < W / 2 ? 0 : buckets.length - 1];
+        bk.glow = 1; aura += Math.round(10 * bk.m);
+        if (bk.m >= 25) { chord(440, [0, 4, 7, 12, 16], 0.05); burst(b.x, bucketY, b.hue, 60); }
+        else tone(bk.m >= 1.5 ? 660 : 220, 0.2, 'triangle', 0.08);
+      }
+    }
+    balls = balls.filter((b) => b.y < bucketY + spacing * 0.6); // balls disappear into their bucket
+
+    ctx.fillStyle = '#07070c'; ctx.fillRect(0, 0, W, H);
+    for (const p of pegs) {
+      p.glow = Math.max(0, p.glow - dt * 3);
+      ctx.fillStyle = `hsl(200,${30 + p.glow * 70}%,${70 + p.glow * 30}%)`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, pegR * (1 + p.glow * 0.6), 0, TAU); ctx.fill();
+    }
+    for (const k of buckets) {
+      k.glow = Math.max(0, k.glow - dt * 2);
+      const hue = k.m >= 25 ? 0 : k.m >= 3 ? 30 : k.m >= 1 ? 50 : 140;
+      ctx.fillStyle = `hsl(${hue},90%,${40 + k.glow * 25}%)`;
+      ctx.beginPath(); ctx.roundRect(k.x + 2, bucketY + 2 - k.glow * 6, k.w - 4, spacing * 0.6, 5); ctx.fill();
+      ctx.fillStyle = '#0b0b12'; ctx.font = `800 ${spacing * 0.24}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${k.m}x`, k.x + k.w / 2, bucketY + spacing * 0.32 - k.glow * 6);
+    }
+    for (const b of balls) { ctx.fillStyle = `hsl(${b.hue},95%,65%)`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); }
+    stepParticles(dt);
+    label(`AURA ${aura.toLocaleString()}`, W / 2, 30, Math.max(18, W * 0.065), '#ffd23f');
+  };
+}
+
+// ======================================================================================
+// 5. Marble race – random zig-zag track every round, first marble to the bottom wins
+// ======================================================================================
+function MarbleRace() {
+  const NAMES = [['Red', 0], ['Blue', 215], ['Green', 130], ['Yellow', 52], ['Purple', 280], ['Orange', 28], ['Pink', 320], ['Cyan', 185]];
+  const wins = {};
+  let segs, bumpers, marbles, finishY, winner, winnerAt, round = 0, startAt;
+  function reset() {
+    round++;
+    const n = Math.floor(rnd(5, 8)), lane = (H * 0.78) / n, r = Math.min(W, H) * 0.024;
+    segs = [{ x1: 0, y1: 0, x2: 0, y2: H }, { x1: W, y1: 0, x2: W, y2: H }];
+    bumpers = [];
+    for (let i = 0; i < n; i++) {
+      const y = H * 0.1 + i * lane, ltr = i % 2 === 0, drop = lane * rnd(0.35, 0.55), gapW = r * rnd(3.5, 5);
+      const x1 = ltr ? 0 : W, x2 = ltr ? W - gapW : gapW;
+      segs.push({ x1, y1: y, x2, y2: y + drop });
+      for (let b = 0; b < Math.floor(rnd(0, 3)); b++) {
+        const t = rnd(0.25, 0.8);
+        bumpers.push({ x: x1 + (x2 - x1) * t, y: y + drop * t - r * 2.6, r: r * rnd(0.6, 1.1) });
+      }
+    }
+    finishY = H * 0.1 + n * lane;
+    marbles = NAMES.map(([name, hue], i) => ({ name, hue, r, x: W * 0.08 + i * r * 2.3, y: H * 0.03 + rnd(r), vx: rnd(-20, 20), vy: 0, done: false }));
+    winner = null; winnerAt = 0; startAt = performance.now();
+  }
+  reset();
+  this.reset = reset;
+  this.step = (dt) => {
+    const g = H * 1.1, sub = 4;
+    for (let s = 0; s < sub; s++) {
+      const h = dt / sub;
+      for (const m of marbles) {
+        if (m.done) continue;
+        m.vy += g * h; m.x += m.vx * h; m.y += m.vy * h;
+        for (const sg of segs) { const hit = collideSeg(m, sg, 0.25, 0.9995); if (hit > 120) tone(150 + rnd(80), 0.04, 'square', 0.02); }
+        for (const b of bumpers) {
+          const dx = m.x - b.x, dy = m.y - b.y, d = Math.hypot(dx, dy), min = m.r + b.r;
+          if (d < min && d > 0) {
+            const nx = dx / d, ny = dy / d; m.x = b.x + nx * min; m.y = b.y + ny * min;
+            const vn = m.vx * nx + m.vy * ny;
+            if (vn < 0) { m.vx -= 1.8 * vn * nx; m.vy -= 1.8 * vn * ny; tone(880, 0.05, 'sine', 0.05); }
+          }
+        }
+      }
+      for (let i = 0; i < marbles.length; i++) for (let j = i + 1; j < marbles.length; j++) {
+        if (!marbles[i].done && !marbles[j].done && collideBalls(marbles[i], marbles[j]) > 150) tone(1200 + rnd(400), 0.03, 'sine', 0.03);
+      }
+    }
+    for (const m of marbles) {
+      if (!m.done && m.y > finishY) {
+        m.done = true; m.place = marbles.filter((x) => x.done).length;
+        if (!winner) { winner = m; winnerAt = performance.now(); wins[m.name] = (wins[m.name] || 0) + 1; chord(523, [0, 4, 7, 12, 16, 19, 24], 0.07); burst(m.x, finishY, m.hue, 90, 1.3); }
+      }
+    }
+    const stuck = performance.now() - startAt > 90000;
+    if ((winner && performance.now() - winnerAt > 6000) || stuck) reset();
+
+    ctx.fillStyle = '#0b0b14'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#c9d1ff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    for (const sg of segs.slice(2)) { ctx.beginPath(); ctx.moveTo(sg.x1, sg.y1); ctx.lineTo(sg.x2, sg.y2); ctx.stroke(); }
+    for (const b of bumpers) { ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fill(); }
+    ctx.setLineDash([8, 8]); ctx.strokeStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(0, finishY); ctx.lineTo(W, finishY); ctx.stroke(); ctx.setLineDash([]);
+    for (const m of marbles) {
+      if (m.done && m.y > H + 40) continue;
+      ctx.fillStyle = `hsl(${m.hue},90%,58%)`; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(m.x - m.r * 0.35, m.y - m.r * 0.35, m.r * 0.3, 0, TAU); ctx.fill();
+    }
+    // leader = lowest unfinished marble
+    const leader = marbles.filter((m) => !m.done).sort((a, b) => b.y - a.y)[0];
+    stepParticles(dt);
+    label(`MARBLE RACE #${round}`, W / 2, 22, Math.max(14, W * 0.05));
+    if (winner) label(`${winner.name.toUpperCase()} WINS!`, W / 2, H * 0.5, Math.max(26, W * 0.11), `hsl(${winner.hue},95%,62%)`);
+    else if (leader) label(`leader: ${leader.name}`, W / 2, H - 46, Math.max(13, W * 0.045), `hsl(${leader.hue},95%,65%)`);
+    const board = Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, w]) => `${n} ${w}`).join(' · ');
+    if (board) label(`wins: ${board}`, W / 2, H - 18, Math.max(11, W * 0.035), '#bbb');
+  };
+}
+
+// ---- Runner ---------------------------------------------------------------------------------
+const SIMS = { ring: RingEscape, logo: BouncingLogo, sand: FallingSand, plinko: Plinko, marbles: MarbleRace };
+let sim = new (SIMS[SIM] || RingEscape)();
+window.nextGameplay = () => { particles = []; sim.reset(); };
+window.setVolume = (v) => { master.gain.value = 0.6 * Math.max(0, Math.min(100, v)) / 100; };
+window.setPaused = (p) => { paused = !!p; if (p) AC.suspend(); else AC.resume(); };
+addEventListener('resize', () => { resize(); sim.reset(); });
+
+let lastT = performance.now();
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (paused) { lastT = t; return; }
+  if (t - lastT < 1000 / FPS - 2) return; // frame cap
+  const dt = Math.min(0.05, (t - lastT) / 1000);
+  lastT = t;
+  sim.step(dt);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

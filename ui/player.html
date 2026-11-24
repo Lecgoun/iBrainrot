@@ -1,0 +1,48 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  video { width: 100%; height: 100%; display: block; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    padding: 16px; text-align: center; color: #fff; font: 14px system-ui, "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+  <video id="v" autoplay playsinline></video>
+  <div id="msg"></div>
+  <script>
+    const q = new URLSearchParams(location.search);
+    const list = JSON.parse(q.get('list') || '[]');
+    const v = document.getElementById('v');
+    const msgEl = document.getElementById('msg');
+    v.style.objectFit = q.get('fit') || 'cover';
+    window.setVolume = (x) => { v.volume = Math.max(0, Math.min(100, x)) / 100; };
+    window.setPaused = (p) => { if (p) v.pause(); else v.play().catch(() => {}); };
+
+    function msg(text) { msgEl.textContent = text; msgEl.style.display = 'flex'; v.style.display = 'none'; }
+
+    if (!list.length) {
+      msg(q.get('error') || 'No video found. Put .mp4/.webm files in the "videos" folder.');
+    } else {
+      let i = Math.floor(Math.random() * list.length);
+      let first = true;
+      v.loop = list.length === 1;
+      const play = () => { v.src = list[i]; v.play().catch(() => {}); };
+      // Start the first clip at a random point so it doesn't always open the same way.
+      v.addEventListener('loadedmetadata', () => {
+        if (first && isFinite(v.duration) && v.duration > 20) v.currentTime = Math.random() * (v.duration - 10);
+        first = false;
+      });
+      v.addEventListener('ended', () => { i = (i + 1) % list.length; play(); });
+      v.addEventListener('error', () => {
+        if (list.length > 1) { i = (i + 1) % list.length; setTimeout(play, 500); }
+        else msg('Could not play ' + decodeURIComponent(list[0].split('/').pop()));
+      });
+      play();
+    }
+  </script>
+</body>
+</html>

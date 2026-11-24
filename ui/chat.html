@@ -1,0 +1,260 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>live chat</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; background: var(--t-bg, #0e0e14); color: var(--t-text, #e8e8f0);
+    font: var(--t-size, 13px)/1.35 var(--t-font, system-ui, "Segoe UI", sans-serif); }
+  #head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--t-head, #17171f);
+    border-bottom: 1px solid var(--t-border, #26263a); font-weight: 700; white-space: nowrap; flex: none; }
+  .live { background: var(--t-live, #e5362b); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: .85em; letter-spacing: .04em; }
+  #viewers { margin-left: auto; opacity: .85; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #list { flex: 1; min-height: 0; overflow: hidden; padding: 6px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .msg { padding: 2px 0; overflow-wrap: anywhere; animation: in .18s ease-out; }
+  .msg .u { font-weight: 700; }
+  .msg .b { margin-right: 3px; }
+  .msg .at { color: var(--t-at, #9ab4ff); font-weight: 600; }
+  .msg.sys { margin: 4px -10px; padding: 4px 10px 4px 8px; background: var(--t-sys, rgba(229,54,43,.18));
+    border-left: 3px solid var(--t-sysline, #e5362b); font-weight: 700; }
+  .msg.sys.good { background: var(--t-good, rgba(70,200,120,.16)); border-left-color: var(--t-goodline, #46c878); }
+  .msg.sys.yellow { background: var(--t-warn, rgba(255,210,63,.16)); border-left-color: var(--t-warnline, #ffd23f); }
+  @keyframes in { from { transform: translateY(8px); opacity: 0; } }
+</style>
+<script src="themes.js"></script></style>
+<script src="chat-lines.js"></script>
+<script src="chat-lines-2.js"></script>
+<script src="chat-lines-3.js"></script>
+<script src="chat-lines-4.js"></script>
+<script src="chat-lines-5.js"></script>
+<script src="chat-lines-6.js"></script>
+<script src="chat-lines-7.js"></script>
+<script src="chat-lines-8.js"></script>
+</head>
+<body>
+  <div id="head"><span class="live">LIVE</span><span>Chat</span><span id="viewers"></span></div>
+  <div id="list"></div>
+<script>
+// A fake live chat full of (original) brainrot. ~5,000 hand-written lines, a sentence generator
+// (millions of combinations), live race data in messages, viewer personalities and replies.
+// Every list is shuffled like a deck, so a line only comes back after the rest have been used.
+const L = window.CHAT_LINES, G = window.CHAT_GEN;
+L.spam = L.spam || [];
+
+// Audience size sets the chat speed, the mix of messages and how many different people talk.
+let size = Number(new URLSearchParams(location.search).get('viewers')) || 1000;
+const SIZES = {
+  10:    { gap: [3500, 11000], mix: [0.55, 0.85, 0.98], pool: 8,   newbie: 0.02, burst: 0.2 },
+  100:   { gap: [1300, 4200],  mix: [0.50, 0.80, 0.90], pool: 40,  newbie: 0.04, burst: 0.5 },
+  1000:  { gap: [550, 2150],   mix: [0.45, 0.72, 0.82], pool: 90,  newbie: 0.06, burst: 1 },
+  10000: { gap: [80, 340],     mix: [0.30, 0.45, 0.55], pool: 400, newbie: 0.25, burst: 2.6 },
+};
+const tier = () => SIZES[size] || SIZES[1000];
+const list = document.getElementById('list');
+const rnd = (n) => Math.floor(Math.random() * n);
+const pick = (a) => a[rnd(a.length)];
+const chance = (p) => Math.random() < p;
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const bags = {};
+function draw(key, arr) {
+  if (!bags[key] || !bags[key].length) bags[key] = shuffle(arr.slice());
+  return bags[key].pop();
+}
+
+// Never show the exact same text twice within the last 1,500 messages (~30 minutes of chat).
+const recent = [], recentSet = new Set();
+function fresh(text) { return !recentSet.has(text.toLowerCase()); }
+function remember(text) {
+  const t = text.toLowerCase();
+  recent.push(t); recentSet.add(t);
+  if (recent.length > 1500) recentSet.delete(recent.shift());
+}
+
+// ---- viewers ---------------------------------------------------------------------------------
+const A = ['turbo', 'apex', 'sigma', 'pit', 'drift', 'slipstream', 'gravel', 'tire', 'rev', 'oval', 'lapped', 'bump',
+  'send', 'draft', 'fuel', 'brake', 'kerb', 'cold', 'spicy', 'feral', 'mid', 'goated', 'certified', 'tiny', 'mega',
+  'sleepy', 'chaotic', 'polite', 'unhinged', 'cozy', 'crispy', 'soggy', 'shiny', 'lowkey', 'highkey', 'quiet', 'loud'];
+const B = ['goblin', 'gremlin', 'enjoyer', 'merchant', 'bandit', 'lord', 'npc', 'rat', 'andy', 'fan', 'connoisseur',
+  'demon', 'king', 'gamer', 'wizard', 'menace', 'enthusiast', 'bestie', 'warrior', 'intern', 'raccoon', 'potato', 'noodle',
+  'pigeon', 'frog', 'cabbage', 'toaster', 'muffin', 'walrus', 'otter', 'penguin', 'llama', 'spaghetti', 'nugget'];
+// Theme: colours come from themes.js; usernames use the theme's name palette.
+let namePalette = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac', '#63e6be', '#ff8787', '#74c0fc', '#e599f7'];
+window.setChatTheme = (id) => { const t = window.applyBrTheme && applyBrTheme('chat', id); if (t && t.names) namePalette = t.names; };
+setChatTheme(new URLSearchParams(location.search).get('theme') || 'dark');
+const BADGES = ['', '', '', '', '', '🏁', '💎', '🔧', '⭐', '🛞', '👑', '🎮', '🍿'];
+const STYLES = ['normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'caps', 'lower', 'emoji', 'stretch', 'typo', 'excited', 'lower', 'emoji'];
+function makeUser() {
+  return { name: `${pick(A)}_${pick(B)}${chance(0.55) ? rnd(9999) : ''}`, ci: rnd(1000), badge: pick(BADGES), style: pick(STYLES), talk: 0.3 + Math.random() };
+}
+const users = Array.from({ length: 90 }, makeUser);
+const regulars = users.slice(0, 18); // they talk a lot
+const recentUsers = [];
+function speaker() {
+  const t = tier();
+  if (chance(t.newbie)) { const u = makeUser(); users.push(u); if (users.length > 600) users.splice(18, 1); return u; } // new viewer joins
+  if (size <= 10) return pick(users.slice(0, t.pool)); // tiny stream: the same handful of people
+  return chance(size >= 10000 ? 0.15 : 0.45) ? pick(regulars) : pick(users.slice(0, Math.max(t.pool, 18)));
+}
+
+// Personality: how a viewer types.
+function styled(text, u) {
+  if (!chance(0.65)) return text;
+  switch (u.style) {
+    case 'caps': return text.toUpperCase();
+    case 'lower': return text.toLowerCase().replace(/[.!]+$/, '');
+    case 'emoji': return `${text} ${pick(G.emotes)}${chance(0.4) ? pick(G.emotes) : ''}`;
+    case 'excited': return /[!?]$/.test(text) ? text + '!!' : text + '!!!';
+    case 'stretch': return text.replace(/([aeiou])(?=[^aeiou]*$)/i, (v) => v.repeat(3 + rnd(4)));
+    case 'typo': {
+      const w = text.split(' '), i = rnd(w.length);
+      if (w[i].length > 3) { const k = 1 + rnd(w[i].length - 2); w[i] = w[i].slice(0, k) + w[i][k + 1] + w[i][k] + w[i].slice(k + 2); }
+      return w.join(' ');
+    }
+    default: return text;
+  }
+}
+
+// ---- line generator ----------------------------------------------------------------------------
+function sentence() {
+  if (chance(0.72)) return `${pick(G.openers)}${pick(G.subjects)} ${pick(G.predicates)}${pick(G.tails)}`.trim();
+  const s = pick(G.subjects); let s2 = pick(G.subjects); if (s2 === s) s2 = pick(G.subjects);
+  return pick(G.questions).replace('{s2}', s2).replace('{s}', s).replace('{p2}', pick(G.predicates)).replace('{p}', pick(G.predicates));
+}
+function emoteSpam() {
+  const e = pick(G.emotes), n = 1 + rnd(5);
+  return chance(0.5) ? Array(n).fill(e).join(' ') : Array(n).fill(e).join('');
+}
+// Spam: hand-written spam lines, keyboard smashes, chants and emote walls.
+const SHOUTS = ['W', 'L', 'AURA', 'GO', 'HIM', 'PLINKO', 'SEND IT', 'NO WAY', 'BRUH', 'SHEESH', 'COOKED', 'CLIP IT', 'LOCK IN', 'HONK', 'BONK', 'GG'];
+function smash() {
+  const keys = 'asdfghjklqwertyuiopzxcvbnm', n = 6 + rnd(12);
+  let s = ''; for (let i = 0; i < n; i++) s += keys[rnd(chance(0.7) ? 9 : keys.length)];
+  return chance(0.35) ? s.toUpperCase() : s;
+}
+function chant() {
+  const w = pick(SHOUTS);
+  if (chance(0.4)) return w.replace(/([AEIOU])(?!.*[AEIOU])/i, (v) => v.repeat(4 + rnd(8)));
+  return Array(3 + rnd(6)).fill(w).join(' ');
+}
+function spamLine() {
+  const r = Math.random();
+  if (r < 0.5 && L.spam.length) return draw('spam', L.spam);
+  if (r < 0.65) return smash();
+  if (r < 0.85) return chant();
+  return emoteSpam();
+}
+function ambientLine() {
+  const [hand, gen, reply] = tier().mix, r = Math.random();
+  if (r < hand) return draw('ambient', L.ambient);
+  if (r < gen) return sentence();
+  if (r < reply && recentUsers.length) return { reply: true, text: pick(G.replies) };
+  return spamLine();
+}
+
+// ---- rendering -------------------------------------------------------------------------------
+function add(text, user, sys) {
+  const el = document.createElement('div');
+  if (sys) { el.className = `msg sys ${sys}`; el.textContent = text; }
+  else {
+    el.className = 'msg';
+    const u = user || speaker();
+    let body = text, at = null;
+    if (body && body.reply) { at = pick(recentUsers.filter((x) => x !== u)) || null; body = body.text; }
+    if (!at && typeof body !== 'string') body = draw('ambient', L.ambient);
+    body = styled(body, u);
+    if (u.badge) { const b = document.createElement('span'); b.className = 'b'; b.textContent = u.badge; el.appendChild(b); }
+    const n = document.createElement('span'); n.className = 'u'; n.style.color = namePalette[u.ci % namePalette.length]; n.textContent = u.name; el.appendChild(n);
+    el.appendChild(document.createTextNode(': '));
+    if (at) { const a = document.createElement('span'); a.className = 'at'; a.textContent = '@' + at.name + ' '; el.appendChild(a); }
+    el.appendChild(document.createTextNode(body));
+    remember(body);
+    recentUsers.push(u); if (recentUsers.length > 25) recentUsers.shift();
+  }
+  list.appendChild(el);
+  while (list.children.length > 70) list.firstChild.remove();
+}
+
+// Pick something not shown recently (tries a few times).
+function freshLine(make) {
+  for (let i = 0; i < 12; i++) { const t = make(); if (typeof t !== 'string' || fresh(t)) return t; }
+  return make();
+}
+
+// ---- ambient chatter -------------------------------------------------------------------------
+let hypeUntil = 0;
+let viewers = Math.round(size * (0.85 + Math.random() * 0.35));
+function showViewers() { document.getElementById('viewers').textContent = `👁 ${viewers.toLocaleString('en')} watching`; }
+showViewers();
+window.setChatSize = (n) => { if (!SIZES[n] || n === size) return; size = n; viewers = Math.round(size * (0.85 + Math.random() * 0.35)); showViewers(); };
+let loopTimer = null;
+(function loop() {
+  add(freshLine(ambientLine));
+  const drift = Math.max(1, Math.round(size * 0.012));
+  viewers = Math.max(Math.ceil(size * 0.4), viewers + rnd(2 * drift + 1) - drift); showViewers();
+  const [lo, hi] = tier().gap, k = Date.now() < hypeUntil ? 0.45 : 1;
+  loopTimer = setTimeout(loop, (lo + Math.random() * (hi - lo)) * k);
+})();
+
+// ---- race events -----------------------------------------------------------------------------
+function fillTemplate(tpl, e) {
+  const name = recentUsers.length ? pick(recentUsers).name : pick(users).name;
+  const v = {
+    pos: e.pos, prev: e.prev, gained: e.gained, lost: e.lost, amount: e.amount, total: e.total, lap: e.lap,
+    time: typeof e.time === 'number' ? e.time.toFixed(3) : undefined,
+    pos1: e.pos ? Math.max(1, e.pos - 1) : undefined, amount2: e.amount ? e.amount * 2 : undefined, laps: e.laps, name,
+  };
+  let ok = true;
+  const out = tpl.replace(/\{(\w+)\}/g, (_, k) => { if (v[k] === undefined || v[k] === null || v[k] === '') ok = false; return v[k]; });
+  return ok ? out : null;
+}
+function eventLine(type, e) {
+  const tpls = G.templates[type];
+  if (tpls && chance(0.3)) { const t = fillTemplate(pick(tpls), e); if (t && fresh(t)) return t; }
+  return freshLine(() => draw(type, L[type]));
+}
+
+const SYS = {
+  overtake: (e) => [`⬆️ Gained ${e.gained > 1 ? e.gained + ' places' : 'a place'} – now P${e.pos}`, 'good'],
+  lostPosition: (e) => [`⬇️ Lost ${e.lost > 1 ? e.lost + ' places' : 'a place'} – now P${e.pos}`, ''],
+  incident: (e) => [`💥 Incident +${e.amount}x${e.total ? ` (${e.total}x total)` : ''}`, ''],
+  caution: () => ['🟡 Full course caution', 'yellow'],
+  green: () => ['🟢 Green flag', 'good'],
+  pitIn: () => ['🛞 Pit road', 'yellow'],
+  pitOut: () => ['🛞 Back on track', 'good'],
+  bestLap: (e) => [`🟣 Personal best lap${typeof e.time === 'number' ? ' – ' + e.time.toFixed(3) + 's' : ''}`, 'good'],
+  checkered: (e) => [`🏁 Finished P${e.pos || '?'}`, 'good'],
+  raceStart: (e) => [`🚦 Race start${e.pos ? ' from P' + e.pos : ''}`, 'yellow'],
+  alongside: (e) => [`👀 Car alongside${e.side && e.side !== 'both' ? ' on the ' + e.side : ''}${e.pos ? ' – fighting for P' + e.pos : ''}`, 'yellow'],
+  whiteFlag: () => ['🏳️ Last lap!', 'yellow'],
+  cleanStreak: (e) => [`🔥 ${e.laps || 5} clean laps in a row`, 'good'],
+  milestone: (e) => [`🎉 Lap ${e.lap || '?'}`, 'good'],
+};
+
+window.onRaceEvent = (e) => {
+  if (!e || !e.type || e.type === 'stop') return;
+  if (e.type === 'cleanLap') { if (chance(0.6)) add(eventLine('cleanLap', e)); return; }
+  const sys = SYS[e.type];
+  if (sys) { const [t, cls] = sys(e); add(t, null, cls); }
+  const type = e.type === 'checkered' && e.pos === 1 ? 'win' : e.type;
+  if (L[type]) {
+    const base = e.type === 'incident' ? 9 + 4 * Math.min(4, e.amount || 1) : 8 + rnd(9);
+    const n = Math.max(1, Math.round(base * tier().burst));
+    const spread = size <= 10 ? 9000 : size <= 100 ? 5000 : 3200;
+    for (let i = 0; i < n; i++) setTimeout(() => add(size >= 10000 && chance(0.4) ? spamLine() : eventLine(type, e)), rnd(spread));
+  }
+  hypeUntil = Date.now() + 15000;
+  const mood = { overtake: 0.12, bestLap: 0.1, incident: 0.08, caution: 0.06, checkered: 0.2, raceStart: 0.15, lostPosition: -0.06,
+    whiteFlag: 0.15, alongside: 0.05, cleanStreak: 0.06, milestone: 0.04 }[e.type] || 0;
+  viewers = Math.max(Math.ceil(size * 0.4), Math.round(viewers * (1 + mood))); showViewers();
+};
+
+// OBS browser source: events come from the app's local server instead.
+if (new URLSearchParams(location.search).get('sse')) {
+  const es = new EventSource('/events');
+  es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'race') window.onRaceEvent(d.event); if (d.kind === 'theme' && d.chat) setChatTheme(d.chat); };
+}
+</script>
+</body>
+</html>

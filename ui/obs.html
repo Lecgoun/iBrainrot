@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>iBrainrot – OBS source</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px;
+    color: #fff; background: #0e0e14; font: 15px system-ui, "Segoe UI", sans-serif; text-align: center; }
+</style>
+</head>
+<body>
+<iframe id="f" allow="autoplay"></iframe>
+<div id="msg"></div>
+<script>
+// OBS browser source for one overlay window: shows the same content and follows source changes.
+const id = new URLSearchParams(location.search).get('id');
+const f = document.getElementById('f'), msg = document.getElementById('msg');
+function show(state) {
+  if (!state || !state.url) { msg.textContent = state && state.note ? state.note : 'Nothing to show for this window.'; msg.style.display = 'flex'; f.removeAttribute('src'); return; }
+  msg.style.display = 'none';
+  if (f.getAttribute('src') !== state.url) f.setAttribute('src', state.url);
+}
+fetch('/obs/state?id=' + encodeURIComponent(id)).then((r) => r.json()).then(show).catch(() => show(null));
+const es = new EventSource('/events');
+es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'source' && d.id === id) show(d.state); };
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "name": "ibrainrot",
+  "productName": "iBrainrot",
+  "version": "1.0.0",
+  "description": "iBrainrot – unofficial brainrot overlay for iRacing",
+  "author": "iBrainrot",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "local.ibrainrot",
+    "productName": "iBrainrot",
+    "files": ["main.js", "ui/**", "build/icon.png", "package.json"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": {
+      "icon": "build/icon.png",
+      "target": ["nsis", "portable"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "iBrainrot",
+      "artifactName": "iBrainrot-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "iBrainrot-Portable-${version}.${ext}"
+    }
+  }
+}

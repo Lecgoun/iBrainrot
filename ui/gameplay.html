@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>gameplay</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #wrap { position: absolute; inset: 0; overflow: hidden; }
+  #player { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--s, 1));
+    border: 0; pointer-events: none; }
+  #msg { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    padding: 16px; text-align: center; color: #fff; font: 14px system-ui, "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+  <div id="wrap"><div id="player"></div></div>
+  <div id="msg"></div>
+  <script>
+    // Plays a random video from the list via YouTube's own embedded player, starting at a random
+    // point. When it ends (or fails), another random one starts. Used for the gameplay window and,
+    // hidden, for the radio (live streams are played from "now" instead of a random point).
+    const q = new URLSearchParams(location.search);
+    const all = JSON.parse(q.get('videos') || '[]').map((v) => (typeof v === 'string' ? { id: v } : v));
+    const fit = q.get('fit') || 'cover';
+    let volume = Number(q.get('volume') || 100);
+    const lowres = q.get('lowres') === '1';
+    let paused = false;
+    if (lowres) document.documentElement.style.setProperty('--s', 2);
+    const bad = new Set();
+    let player = null, current = null, seeked = false, notPlayingSince = 0;
+
+    const msg = (t) => { const m = document.getElementById('msg'); m.textContent = t; m.style.display = 'flex'; };
+
+    function pick() {
+      const ok = all.filter((v) => !bad.has(v.id));
+      if (!ok.length) return null;
+      const choices = ok.length > 1 && current ? ok.filter((v) => v.id !== current.id) : ok;
+      return choices[Math.floor(Math.random() * choices.length)];
+    }
+
+    // Size the iframe so the video covers (crops) or fits (letterboxes) the window.
+    function size() {
+      const el = document.getElementById('player');
+      if (!el) return;
+      const [aw, ah] = ((current && current.aspect) || '16:9').split(':').map(Number);
+      const ar = aw / ah, W = innerWidth, H = innerHeight;
+      const wide = W / H > ar;
+      const byWidth = fit === 'cover' ? wide : !wide;
+      const k = lowres ? 0.5 : 1; // performance mode: render the player at half size and scale it up
+      el.style.width = Math.ceil((byWidth ? W : H * ar) * k) + 'px';
+      el.style.height = Math.ceil((byWidth ? W / ar : H) * k) + 'px';
+    }
+    addEventListener('resize', size);
+
+    function next() {
+      const v = pick();
+      if (!v) { msg('None of these videos can be played right now. You can change the list in settings.'); return; }
+      current = v; seeked = false; notPlayingSince = Date.now();
+      size();
+      player.loadVideoById(v.id);
+    }
+    window.nextGameplay = () => player && next();
+    window.setVolume = (v) => { volume = v; if (player && player.setVolume) player.setVolume(v); };
+    window.setPaused = (p) => { paused = !!p; if (!player || !player.pauseVideo) return; if (p) player.pauseVideo(); else player.playVideo(); };
+
+    window.onYouTubeIframeAPIReady = () => {
+      current = pick();
+      if (!current) { msg('No videos configured.'); return; }
+      player = new YT.Player('player', {
+        videoId: current.id,
+        playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3,
+          modestbranding: 1, playsinline: 1, rel: 0, origin: location.origin },
+        events: {
+          onReady: (e) => { size(); e.target.setVolume(volume); e.target.playVideo(); },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING && !seeked) {
+              seeked = true;
+              player.setVolume(volume);
+              const data = player.getVideoData ? player.getVideoData() : {};
+              const d = player.getDuration();
+              // Random spot, skipping the intro/outro. Live streams just play from "now".
+              if (!data.isLive && d > 180 && d < 60 * 60 * 24) player.seekTo(60 + Math.random() * (d - 180), true);
+            }
+            if (e.data === YT.PlayerState.ENDED) next();
+          },
+          onError: () => { if (current) bad.add(current.id); setTimeout(next, 1000); },
+        },
+      });
+      size();
+    };
+
+    // Watchdog: nudge a stalled player; give up on it after 30 s and pick another video.
+    setInterval(() => {
+      if (!player || !player.getPlayerState || paused) return;
+      const s = player.getPlayerState();
+      if (s === YT.PlayerState.PLAYING) { notPlayingSince = 0; return; }
+      if (!notPlayingSince) notPlayingSince = Date.now();
+      if (s !== YT.PlayerState.BUFFERING) player.playVideo();
+      if (Date.now() - notPlayingSince > 30000) next();
+    }, 5000);
+
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    tag.onerror = () => { msg('Could not reach YouTube. Retrying…'); setTimeout(() => location.reload(), 15000); };
+    document.head.appendChild(tag);
+  </script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>story</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  body { font-family: system-ui, "Segoe UI", sans-serif; }
+  #card { position: absolute; left: 6%; right: 6%; top: 14%; padding: 12px 14px; border-radius: 12px;
+    background: rgba(255,255,255,.96); color: #111; box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    opacity: 0; transform: translateY(-10px); transition: opacity .35s, transform .35s; }
+  #card.show { opacity: 1; transform: none; }
+  #sub { font-size: 12px; font-weight: 800; color: #e5362b; text-transform: lowercase; margin-bottom: 4px; }
+  #title { font-size: clamp(14px, 5.2vw, 22px); font-weight: 800; line-height: 1.2; }
+  #cap { position: absolute; left: 4%; right: 4%; top: 58%; transform: translateY(-50%);
+    text-align: center; font-weight: 900; font-size: clamp(22px, 10vw, 46px); line-height: 1.1;
+    color: #fff; -webkit-text-stroke: 2px #000; paint-order: stroke fill;
+    text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,.6); }
+  #cap .on { color: #ffd23f; display: inline-block; transform: scale(1.08); }
+</style>
+</head>
+<body>
+  <div id="card"><div id="sub"></div><div id="title"></div></div>
+  <div id="cap"></div>
+<script>
+// Reads stories aloud (the computer's own text-to-speech) with big word-by-word captions.
+// When muted it keeps going silently with captions only, at reading pace.
+const card = document.getElementById('card'), cap = document.getElementById('cap');
+let stories = [], recent = [], active = false, muted = false, rate = 1.1, vol = 1;
+let words = [], sentences = [], wi = 0, gen = 0, timer = null, voice = null;
+
+function chooseVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find((v) => /en[-_]US/i.test(v.lang) && /natural|neural|online/i.test(v.name))
+    || vs.find((v) => /en[-_]US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+}
+chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice;
+
+function show(i) {
+  const chunk = Math.floor(i / 3) * 3;
+  cap.innerHTML = '';
+  words.slice(chunk, chunk + 3).forEach((w, k) => {
+    const s = document.createElement('span');
+    s.textContent = w.w;
+    if (chunk + k === i) s.className = 'on';
+    cap.appendChild(s);
+    cap.appendChild(document.createTextNode(' '));
+  });
+}
+
+function stopAll() { gen++; clearTimeout(timer); speechSynthesis.cancel(); }
+
+function tokenize(text) {
+  words = []; sentences = [];
+  const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+  for (let p of parts) {
+    // split very long sentences at commas so the speech engine never chokes on them
+    const pieces = p.length > 220 ? p.split(/(?<=,)/) : [p];
+    for (const piece of pieces) {
+      const ws = piece.trim().split(/\s+/).filter(Boolean);
+      if (!ws.length) continue;
+      const start = words.length;
+      ws.forEach((w) => words.push({ w, s: sentences.length }));
+      sentences.push({ start, end: words.length });
+    }
+  }
+}
+
+function finish(g) {
+  timer = setTimeout(() => { if (g === gen) next(); }, 2500);
+}
+
+// Silent mode: advance captions on a timer.
+function runSilent(g) {
+  const tick = () => {
+    if (g !== gen) return;
+    if (wi >= words.length) { cap.innerHTML = ''; finish(g); return; }
+    show(wi); wi++;
+    timer = setTimeout(tick, 1000 / (2.7 * rate));
+  };
+  tick();
+}
+
+// Spoken mode: speak sentence by sentence; word-boundary events drive the captions.
+function speakFrom(g, i) {
+  if (g !== gen) return;
+  if (i >= words.length) { cap.innerHTML = ''; finish(g); return; }
+  const sent = sentences[words[i].s];
+  const slice = words.slice(i, sent.end);
+  const text = slice.map((w) => w.w).join(' ');
+  const offsets = []; let pos = 0;
+  slice.forEach((w) => { offsets.push(pos); pos += w.w.length + 1; });
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.rate = rate; u.volume = vol;
+  let gotBoundary = false, fallback = null;
+  u.onboundary = (e) => {
+    if (g !== gen || e.name !== 'word') return;
+    gotBoundary = true; clearTimeout(fallback);
+    let k = offsets.findIndex((o, n) => e.charIndex >= o && (n === offsets.length - 1 || e.charIndex < offsets[n + 1]));
+    if (k < 0) k = 0;
+    wi = i + k; show(wi);
+  };
+  u.onstart = () => {
+    // Some voices don't report word boundaries – estimate instead.
+    let k = 0;
+    const est = () => { if (g !== gen || gotBoundary || k >= slice.length) return; wi = i + k; show(wi); k++; fallback = setTimeout(est, 1000 / (2.7 * rate)); };
+    fallback = setTimeout(() => { if (!gotBoundary) est(); }, 400);
+  };
+  u.onend = () => { clearTimeout(fallback); if (g === gen) { wi = sent.end; speakFrom(g, sent.end); } };
+  u.onerror = () => { clearTimeout(fallback); if (g === gen && !muted) { wi = sent.end; speakFrom(g, sent.end); } };
+  speechSynthesis.speak(u);
+}
+
+function run(g) { if (muted) runSilent(g); else speakFrom(g, wi); }
+
+function next() {
+  stopAll();
+  const g = gen;
+  if (!active || !stories.length) { cap.innerHTML = ''; card.classList.remove('show'); return; }
+  const pool = stories.filter((s) => !recent.includes(s.title));
+  const st = (pool.length ? pool : stories)[Math.floor(Math.random() * (pool.length || stories.length))];
+  recent.push(st.title); if (recent.length > Math.min(20, stories.length - 1)) recent.shift();
+  document.getElementById('sub').textContent = st.sub || 'story time';
+  document.getElementById('title').textContent = st.title;
+  card.classList.add('show'); cap.innerHTML = '';
+  tokenize(`${st.title}. ${st.body}`);
+  wi = 0;
+  // Read the title with the card visible, then hide the card for the body.
+  const hideCardAt = st.title.trim().split(/\s+/).length;
+  const watch = setInterval(() => { if (g !== gen) return clearInterval(watch); if (wi >= hideCardAt) { card.classList.remove('show'); clearInterval(watch); } }, 200);
+  run(g);
+}
+
+window.storyCtl = {
+  setStories(list) { stories = list || []; if (active && !words.length) next(); },
+  update(o) {
+    const wasActive = active, wasMuted = muted;
+    if (typeof o.rate === 'number') rate = o.rate;
+    if (typeof o.volume === 'number') vol = o.volume;
+    muted = !!o.muted; active = !!o.active;
+    if (!active) { stopAll(); cap.innerHTML = ''; card.classList.remove('show'); words = []; return; }
+    if (!wasActive || !words.length) { next(); return; }
+    if (wasMuted !== muted) { stopAll(); run(gen); } // continue the same story in the other mode
+  },
+  next() { next(); },
+};
+</script>
+</body>
+</html>
