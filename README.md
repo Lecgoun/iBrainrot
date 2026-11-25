@@ -1,6 +1,6 @@
 # iBrainrot
 
-An (un)official brainrot overlay for iRacing. Not affiliated with or endorsed by iRacing.
+An (un)official brainrot overlay for iRacing. Not affiliated with or endorsed by iRacing. (yes, this whole thing is vibeslopped meme)
 
 A Windows tray app that puts **as many brainrot windows as you like** on top of iRacing. For example: one Subway Surfers window, one ASMR window, one random shuffle and one Reels feed, all at once.
 
