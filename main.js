@@ -9,7 +9,7 @@
 // (phonk / lofi, sound only). Presets switch the whole layout at once. Lives in the system tray.
 
 const {
-  app, BrowserWindow, WebContentsView, Tray, Menu, nativeImage, globalShortcut, screen, shell, dialog,
+  app, BaseWindow, BrowserWindow, WebContentsView, Tray, Menu, nativeImage, globalShortcut, screen, shell, dialog,
   ipcMain, net, session, Notification,
 } = require('electron');
 const path = require('path');
@@ -19,6 +19,14 @@ const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Lighter: no idle spare renderer process kept warm, no spellcheck dictionaries.
+// HardwareMediaKeyHandling off: iBrainrot's videos don't register as a system media player, so media keys and the
+// Now Playing reader stay with Spotify. BackForwardCache off: switched-away pages are freed instead of kept.
+app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,HardwareMediaKeyHandling,BackForwardCache');
+app.commandLine.appendSwitch('disk-cache-size', String(128 * 1024 * 1024)); // cap the video / feed disk cache
+// A page that is still loading queues our setup scripts until it finishes; a short burst of those at startup is
+// expected, so only warn about listener build-up well past it (the per-second feed check is deduplicated).
+app.on('web-contents-created', (_e, wc) => wc.setMaxListeners(40));
 app.setAppUserModelId('local.ibrainrot');
 
 // ---------------------------------------------------------------------------------------------
@@ -62,7 +70,27 @@ const YT_POOLS = {
 const RADIO_STATIONS = {
   phonk: { label: 'Phonk', videos: ['LspS09DOPDc', 'TA93rxjmW9s', 'Ee70AEcSaqg', 'cyCFYJ1SW1w', 'KX_lWgwA3sM', 'HH6DQcE7dAM'] },
   lofi: { label: 'Lofi', videos: ['jfKfPfyJRdk', 'rFZHOHl-L8A', '4xDzrJKXOOY', '28KRPhVzCus'] },
+  eurobeat: { label: 'Eurobeat', videos: ['LTluLzN6yMI', '3JFpXRAdkVA', 'DTuSawEnCts', 'sA2gLffBpPc', 'izK3LaUZUaA', 'qpcgSkokkG8', 'FGdUPzbYvhs', 'WuH5bN3yEHc'] },
+  synthwave: { label: 'Synthwave', videos: ['_NQRxGe90Gc', 'uCQ84jqqJ4g', 'pG7Oacx1uFA', 'qWmQB6ZI6Z4', 'edEtJ7pt0Gc', '2rBi06vRTIU'] },
+  dnb: { label: 'Drum & bass', videos: ['gkA3EbW5-Mk', 'nHMq69IbnzM', 'g5TlUKxpu30', 'u3phj7OFYhk', '10_2UNbsnmg', 'ePSwiIKSStk', 'FPNunpxij50'] },
+  jazz: { label: 'Cafe jazz', videos: ['FtnzKhNuWgM', 'n8KbBtOslGE', '4gW3wAIICJ0', 'sbQVS0RbA_Q', 'i4rPPbYugzQ', '121U6vaIK5A'] },
+  chiptune: { label: '8-bit chiptune', videos: ['TLH3Hfz76uI', 'R2qN_EF2tuo', 'Fpp3Acm1Ym8', 'tsdZbN7uLes', 'O0B0rDq8YzY', 'EnZlDuJ1xvA'] },
 };
+// Fonts for the Meme look: Comic Sans (default), four more meme fonts and five serious ones.
+// Papyrus and Jokerman ship with Microsoft Office on Windows; without it the next font in the list is used.
+const PAINT_FONTS = {
+  comic: { label: 'Comic Sans', kind: 'meme', stack: '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive' },
+  papyrus: { label: 'Papyrus', kind: 'meme', stack: 'Papyrus, "Segoe Script", fantasy' },
+  impact: { label: 'Impact', kind: 'meme', stack: 'Impact, Haettenschweiler, "Arial Black", sans-serif' },
+  marker: { label: 'Ink Free', kind: 'meme', stack: '"Ink Free", "Chalkboard SE", "Segoe Print", cursive' },
+  jokerman: { label: 'Jokerman', kind: 'meme', stack: 'Jokerman, "Curlz MT", Chalkduster, "Segoe Print", fantasy' },
+  segoe: { label: 'Segoe UI', kind: 'serious', stack: '"Segoe UI", system-ui, -apple-system, sans-serif' },
+  arial: { label: 'Arial', kind: 'serious', stack: 'Arial, Helvetica, sans-serif' },
+  verdana: { label: 'Verdana', kind: 'serious', stack: 'Verdana, Geneva, sans-serif' },
+  georgia: { label: 'Georgia', kind: 'serious', stack: 'Georgia, "Times New Roman", serif' },
+  trebuchet: { label: 'Trebuchet MS', kind: 'serious', stack: '"Trebuchet MS", "Lucida Grande", sans-serif' },
+};
+const paintFontStack = () => (PAINT_FONTS[cfg.theme?.font] || PAINT_FONTS.comic).stack;
 const PLATFORMS = {
   instagram: { label: 'Instagram Reels', url: 'https://www.instagram.com/reels/' },
   tiktok: { label: 'TikTok', url: 'https://www.tiktok.com/foryou' },
@@ -80,9 +108,11 @@ const SHOW_MODES = {
 
 // iRacing SessionFlags bits (from the iRacing SDK)
 const FLAG = {
-  checkered: 0x1, white: 0x2, green: 0x4, yellow: 0x8, yellowWaving: 0x100, oneLapToGreen: 0x200,
-  caution: 0x4000, cautionWaving: 0x8000,
+  checkered: 0x1, white: 0x2, green: 0x4, yellow: 0x8, blue: 0x20, yellowWaving: 0x100, oneLapToGreen: 0x200,
+  caution: 0x4000, cautionWaving: 0x8000, black: 0x10000, disqualify: 0x20000, furled: 0x80000, repair: 0x100000,
 };
+const ENGINE = { stalled: 0x08, pitLimiter: 0x10, revLimiter: 0x20 }; // EngineWarnings bits
+const TRACK = { offTrack: 0, inPitStall: 1, approachingPits: 2, onTrack: 3 }; // PlayerTrackSurface
 
 // Per-window defaults
 const GAMEPLAY_DEFAULTS = {
@@ -98,11 +128,16 @@ const FEED_DEFAULTS = {
 };
 const CHAT_DEFAULTS = { type: 'chat', enabled: true, muted: true, viewers: 1000 }; // viewers: 10 | 100 | 1000 | 10000 (sets chat speed)
 const AURA_DEFAULTS = { type: 'aura', enabled: true, muted: true };
-const TYPE_DEFAULTS = { gameplay: GAMEPLAY_DEFAULTS, feed: FEED_DEFAULTS, chat: CHAT_DEFAULTS, aura: AURA_DEFAULTS };
+// Now Playing: layout card | compact | vinyl; idle: 'message' (says nothing is playing) or 'blank'.
+const MUSIC_DEFAULTS = { type: 'music', enabled: true, muted: true, layout: 'card', art: true, progress: true, controls: true, visualizer: true, spin: false, idle: 'message' };
+const TYPE_DEFAULTS = { gameplay: GAMEPLAY_DEFAULTS, feed: FEED_DEFAULTS, chat: CHAT_DEFAULTS, aura: AURA_DEFAULTS, music: MUSIC_DEFAULTS };
 const gameplayWin = (id, o = {}) => ({ id, volume: 100, ...GAMEPLAY_DEFAULTS, ...o });
 const feedWin = (id, o = {}) => ({ id, volume: 100, ...FEED_DEFAULTS, ...o });
 const chatWin = (id, o = {}) => ({ id, ...CHAT_DEFAULTS, ...o });
 const auraWin = (id, o = {}) => ({ id, ...AURA_DEFAULTS, ...o });
+const musicWin = (id, o = {}) => ({ id, ...MUSIC_DEFAULTS, ...o });
+const MUSIC_OPTION_KEYS = ['layout', 'art', 'progress', 'controls', 'visualizer', 'spin', 'idle'];
+const musicOpts = (spec) => Object.fromEntries(MUSIC_OPTION_KEYS.map((k) => [k, spec[k] ?? MUSIC_DEFAULTS[k]]));
 
 // ---------------------------------------------------------------------------------------------
 // Settings  (%APPDATA%\iBrainrot\settings.json)
@@ -134,9 +169,11 @@ const DEFAULTS = {
   },
 
   radio: { station: 'off', muted: false, volume: 35 },
+  media: { enabled: true, source: 'auto', chat: true }, // what's playing (Spotify first); source: auto | spotify; chat: chat reacts to songs
 
-  fx: { enabled: true, voice: true, shake: true, volume: 70, when: 'always', level: 'spicy' }, // event sounds; when: always | overlay; level: mild | spicy | unhinged
+  fx: { enabled: true, voice: true, spotter: true, shake: true, volume: 70, when: 'always', level: 'spicy' }, // event sounds; when: always | overlay; level: mild | spicy | unhinged; spotter: fake radio spotter voice
   performance: false,       // lower video quality + 30 fps sims, to leave GPU for iRacing
+  freeHidden: 3,            // minutes a hidden gameplay / feed window keeps its page before it's unloaded to free memory (0 = never)
   launchWithIRacing: false, // Windows: sleep in the tray (no windows) until the sim starts
   arrange: { display: 0 },  // auto-arrange target screen (display id; 0 = main screen)
   obsPort: 47210,           // local web server port (OBS browser sources)
@@ -152,10 +189,11 @@ const DEFAULTS = {
     muteAll: 'Control+Alt+X',
     nextPreset: 'Control+Alt+P',
     openHub: 'Control+Alt+B',
+    panic: 'Control+Alt+Z',
   },
 
   buttons: {},                // action -> wheel / button-box button { id, index, name }
-  theme: { app: 'brainrot', chat: 'dark', aura: 'glow' }, // see ui/themes.js
+  theme: { style: 'paint', font: 'comic', app: 'brainrot', chat: 'paint', aura: 'paint' }, // see ui/themes.js – style: 'paint' (meme) or 'serious'; font: PAINT_FONTS key
   customPresets: {},
   bounds: {},                  // window id -> position/size
 };
@@ -303,7 +341,14 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const normalizeWindow = (w) => ({ volume: 100, ...(TYPE_DEFAULTS[w.type] || GAMEPLAY_DEFAULTS), ...w });
 
 // Settings from older versions had exactly one "gameplay" and one "feed" section.
+function migrateStyle(raw) {
+  // Settings from before the Meme look: switch chat + aura to the matching Paint themes if they were still on the old defaults.
+  const t = raw.theme;
+  if (t && !t.style) raw.theme = { ...t, style: 'paint', chat: !t.chat || t.chat === 'dark' ? 'paint' : t.chat, aura: !t.aura || t.aura === 'glow' ? 'paint' : t.aura };
+  return raw;
+}
 function migrate(raw) {
+  raw = migrateStyle(raw);
   if (Array.isArray(raw.windows)) return raw;
   const out = { ...raw };
   const g = raw.gameplay || {}, f = raw.feed || {}, b = raw.bounds || {};
@@ -369,7 +414,7 @@ const specOf = (id) => cfg.windows.find((w) => w.id === id);
 let serverPort = 0;
 const sseClients = new Set();
 const SERVED = { '/gameplay.html': 'gameplay.html', '/sims.html': 'sims.html', '/chat.html': 'chat.html', '/chat-lines.js': 'chat-lines.js',
-  '/aura.html': 'aura.html', '/obs.html': 'obs.html', '/themes.js': 'themes.js' };
+  '/aura.html': 'aura.html', '/obs.html': 'obs.html', '/themes.js': 'themes.js', '/music.html': 'music.html' };
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Pushes live updates (race events, aura, source changes) to OBS browser sources.
@@ -384,6 +429,7 @@ function obsState(id) {
   if (!spec) return { note: 'This window no longer exists.' };
   if (spec.type === 'chat') return { url: `/chat.html?sse=1&viewers=${Number(spec.viewers) || 1000}&theme=${cfg.theme?.chat || 'dark'}` };
   if (spec.type === 'aura') return { url: `/aura.html?sse=1&theme=${cfg.theme?.aura || 'glow'}` };
+  if (spec.type === 'music') return { url: `/music.html?${new URLSearchParams({ sse: '1', id: spec.id, opts: JSON.stringify(musicOpts(spec)), style: cfg.theme?.style || 'paint', font: paintFontStack(), app: cfg.theme?.app || 'brainrot' })}` };
   if (spec.type === 'feed') return { note: 'Instagram / TikTok / Shorts can\'t run inside OBS. Turn on OBS mode in the tray and add this window with Window Capture.' };
   const src = w?.gp.source, kind = SOURCES[src]?.kind;
   if (kind === 'youtube') return { url: `/gameplay.html?${new URLSearchParams({ videos: JSON.stringify(cfg.pools?.[src] || YT_POOLS[src] || []), fit: spec.fit || 'cover' })}` };
@@ -392,20 +438,35 @@ function obsState(id) {
 }
 function broadcastSource(w) { broadcast({ kind: 'source', id: w.id, state: obsState(w.id) }); }
 
+// Meme look for the OBS links page: a white paint canvas, Comic Sans, wonky hand-drawn boxes.
+const OBS_PAINT_CSS = `<style>
+html body{font:15px "Comic Sans MS","Comic Neue","Chalkboard SE",cursive!important;background:#fff!important;color:#000!important;padding:0 28px 28px!important}
+html body::before{height:16px!important;opacity:1!important;border-bottom:2px solid #000;background:linear-gradient(90deg,#000 0 7%,#808080 0 14%,#f00 0 21%,#ff0 0 28%,#0f0 0 35%,#0ff 0 42%,#00f 0 49%,#f0f 0 56%,#ff8040 0 63%,#804000 0 70%,#80ff80 0 77%,#8080ff 0 84%,#ff0080 0 91%,#c0c0c0 0)!important}
+html h1{font:bold 34px "Comic Sans MS","Comic Neue",cursive!important;text-transform:none!important;border:0!important;padding:0 8px!important;display:inline-block;transform:rotate(-1.5deg);background:linear-gradient(transparent 52%,#ff0 52% 90%,transparent 90%)}
+html td{border-bottom:2px dashed #b5b5b5!important}html td b{text-transform:none!important}
+html input{background:#fff!important;color:#000!important;border:2.5px solid #000!important;border-radius:15px 255px 15px 225px/225px 15px 255px 15px;font:12px "Courier New",monospace!important;padding:6px 10px!important}
+html button{clip-path:none!important;background:#fff!important;color:#000!important;border:2.5px solid #000!important;border-radius:255px 15px 225px 15px/15px 225px 15px 255px;box-shadow:2px 3px 0 #000;font:bold 13px "Comic Sans MS",cursive!important;text-transform:none!important;letter-spacing:0!important}
+html button:hover{background:#ff0!important}
+</style>`;
 function obsIndexHTML() {
   const base = `http://127.0.0.1:${serverPort}`;
   const rows = cfg.windows.map((s) => {
     const url = `${base}/obs.html?id=${encodeURIComponent(s.id)}`, st = obsState(s.id);
     const cell = st.url
-      ? `<input readonly value="${url}" onclick="this.select()"><button onclick="navigator.clipboard.writeText('${url}');this.textContent='Copied ✓'">Copy</button>`
+      ? `<input readonly value="${url}" onclick="this.select()"><button onclick="navigator.clipboard.writeText('${url}');this.textContent='Copied'">Copy</button>`
       : `<i>${escapeHtml(st.note)}</i>`;
     return `<tr><td><b>${escapeHtml(windowLabel(s))}</b></td><td>${cell}</td></tr>`;
   }).join('');
+  const paint = cfg.theme?.style !== 'serious';
   return `<!doctype html><meta charset="utf-8"><title>iBrainrot – OBS links</title>
-<style>body{font:14px system-ui,'Segoe UI',sans-serif;background:#15151d;color:#eee;padding:24px;max-width:960px}
-td{padding:8px;border-bottom:1px solid #2a2a36;vertical-align:top}input{width:430px;background:#22222c;color:#eee;border:1px solid #333;padding:5px}
-button{margin-left:6px;padding:5px 10px;cursor:pointer}h1{margin-top:0}</style>
-<h1>📺 OBS browser sources</h1>
+${paint ? OBS_PAINT_CSS + `<style>html body,html h1,html button{font-family:${paintFontStack()}!important}</style>` : ''}<style>${paint ? '/*serious look below is overridden*/' : ''}body{font:14px system-ui,-apple-system,'Segoe UI',sans-serif;background:#121218;color:#eee;margin:0;padding:0 28px 28px;max-width:1000px}
+body::before{content:'';display:block;height:0;margin:0 -28px 22px}
+h1{margin:0 0 8px;font-weight:600;font-size:24px}
+table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #2e2e3d;vertical-align:middle}
+input{width:440px;background:#1b1b24;color:#eee;border:1px solid #2e2e3d;border-radius:8px;padding:6px 10px;font:12px Menlo,Consolas,monospace}
+button{margin-left:6px;padding:6px 14px;cursor:pointer;border:0;border-radius:8px;background:#e5362b;color:#fff;font:500 12px inherit}
+button:hover{filter:brightness(1.1)}</style>
+<h1>OBS browser sources</h1>
 <p>In OBS: <b>Sources → + → Browser</b>, paste a link and set a size – e.g. <b>1080×1920</b> for gameplay, <b>400×600</b> for chat,
 <b>600×260</b> for the aura meter. Keep iBrainrot running. Sources follow the app live (shuffles, race events, aura).</p>
 <table>${rows}</table>
@@ -428,6 +489,7 @@ function startServer() {
     } else if (u.pathname === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify({ kind: 'aura', aura: { total: aura.total, reset: true } })}\n\n`);
+      res.write(`data: ${JSON.stringify({ kind: 'media', media })}\n\n`); // includes the cover
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
     } else {
@@ -460,11 +522,13 @@ function chromeLikeUA() {
     .replace(/\(KHTML, like Gecko\) \S+ Chrome\//, '(KHTML, like Gecko) Chrome/');
 }
 
+const musicSize = (spec) => (spec.layout === 'compact' ? { width: 380, height: 60 } : spec.layout === 'vinyl' ? { width: 280, height: 340 } : { width: 420, height: 150 });
 function windowLabel(spec) {
   const n = cfg.windows.indexOf(spec) + 1;
   if (spec.type === 'feed') return `${n} · ${(PLATFORMS[spec.platform]?.label || 'Feed').toUpperCase()}`;
   if (spec.type === 'chat') return `${n} · LIVE CHAT`;
   if (spec.type === 'aura') return `${n} · AURA`;
+  if (spec.type === 'music') return `${n} · NOW PLAYING`;
   return `${n} · ${spec.play === 'shuffle' ? 'SHUFFLE' : (SOURCES[spec.play]?.label || 'Gameplay').toUpperCase()}`;
 }
 
@@ -472,6 +536,7 @@ function windowLabel(spec) {
 function defaultBounds(spec) {
   const wa = screen.getPrimaryDisplay().workArea;
   if (spec.type === 'aura') return { x: Math.round(wa.x + wa.width / 2 - 170), y: wa.y + 20, width: 340, height: 150 };
+  if (spec.type === 'music') { const sz = musicSize(spec); return { x: wa.x + wa.width - sz.width - 20, y: wa.y + 20, ...sz }; }
   if (spec.type === 'chat') {
     const ci = Math.max(0, cfg.windows.filter((x) => x.type === 'chat').indexOf(spec));
     return { x: wa.x + 20 + ci * 320, y: wa.y + 20, width: 300, height: 420 };
@@ -490,7 +555,9 @@ function defaultBounds(spec) {
 
 function createWindow(spec) {
   const id = spec.id;
-  const win = new BrowserWindow({
+  // A bare window (no page of its own): it just holds the content view. The edit bar is added as a
+  // separate view only while editing, so a locked overlay costs one page instead of two.
+  const win = new BaseWindow({
     ...(cfg.bounds?.[id] || defaultBounds(spec)),
     frame: false,
     resizable: true,
@@ -502,17 +569,14 @@ function createWindow(spec) {
     backgroundColor: '#000000',
     title: windowLabel(spec),
     ...(process.platform === 'win32' && !cfg.obsMode ? { type: 'toolbar' } : {}), // keeps it out of Alt+Tab (OBS mode: capturable)
-    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(UI, 'frame-preload.js') },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setOpacity(cfg.opacity);
-  win.loadFile(path.join(UI, 'frame.html'), {
-    query: { type: spec.type, label: windowLabel(spec), hint: `drag here · edges resize · ${cfg.hotkeys.editMode} locks`, muted: spec.muted ? '1' : '0' },
-  });
 
   const view = new WebContentsView({
-    webPreferences: {
+    webPreferences: { spellcheck: false,
       partition: spec.type === 'feed' ? 'persist:feed' : 'persist:gameplay',
+      ...(spec.type === 'music' ? { preload: path.join(UI, 'music-preload.js') } : {}),
       backgroundThrottling: false, contextIsolation: true, sandbox: true,
     },
   });
@@ -520,7 +584,7 @@ function createWindow(spec) {
   win.contentView.addChildView(view);
 
   const w = {
-    id, type: spec.type, win, view, extra: [], pendingBadge: null, closing: false,
+    id, type: spec.type, win, view, bar: null, extra: [], pendingBadge: null, closing: false,
     gp: { source: null, startedAt: Date.now() },
     adv: { key: null, lastT: 0, since: Date.now(), loops: 0, lastNext: 0, noVideoSince: null, busy: false },
     preferredMethod: null, lastUserInput: 0, lastSynthetic: 0, loadedPlatform: null,
@@ -528,7 +592,6 @@ function createWindow(spec) {
   w.reload = () => loadContent(w, true);
   wins.set(id, w);
 
-  win.webContents.on('did-finish-load', () => { applyMode(w); syncPadBindings(); themeFrame(w); });
   win.on('resize', () => layout(w));
   win.on('moved', () => saveBounds(w));
   win.on('resized', () => saveBounds(w));
@@ -541,12 +604,13 @@ function createWindow(spec) {
     applyPaused(w);
     if (w.type === 'aura') pushAura(w);
     if (w.type === 'chat') pushChatSize(w);
-    if (w.type === 'chat' || w.type === 'aura') themeView(w);
+    if (w.type === 'chat' || w.type === 'aura' || w.type === 'music') themeView(w);
+    if (w.type === 'music') pushMusicWindow(w);
   });
   // Self-healing: reload on renderer crash or network failure.
-  view.webContents.on('render-process-gone', () => setTimeout(() => !w.closing && w.reload(), 2000));
+  view.webContents.on('render-process-gone', () => setTimeout(() => !w.closing && !w.unloaded && w.reload(), 2000));
   view.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
-    if (isMainFrame && code !== -3) setTimeout(() => !w.closing && w.reload(), 10000);
+    if (isMainFrame && code !== -3) setTimeout(() => !w.closing && !w.unloaded && w.reload(), 10000);
   });
   if (w.type === 'feed') {
     // Real clicks/keys/scrolls in a feed pause its auto-scroll for a while.
@@ -556,21 +620,67 @@ function createWindow(spec) {
     });
   }
 
-  layout(w);
+  applyMode(w);
   loadContent(w);
   return w;
 }
+
+// ---- Edit bar: a page behind the content that draws the coloured border and the top bar ----------
+const barJS = (w, code) => { const wc = w.bar?.webContents; if (wc && !wc.isDestroyed()) wc.executeJavaScript(code).catch(() => {}); };
+function ensureBar(w) {
+  if (w.bar || w.closing) return;
+  const spec = specOf(w.id);
+  const bar = new WebContentsView({ webPreferences: { spellcheck: false, contextIsolation: true, sandbox: true, preload: path.join(UI, 'frame-preload.js') } });
+  bar.setBackgroundColor('#000000');
+  w.win.contentView.addChildView(bar, 0); // behind the content
+  w.bar = bar;
+  bar.webContents.loadFile(path.join(UI, 'frame.html'), {
+    query: { type: w.type, label: spec ? windowLabel(spec) : 'Overlay', hint: `drag here · edges resize · ${cfg.hotkeys.editMode} locks`, muted: spec?.muted ? '1' : '0' },
+  });
+  bar.webContents.on('did-finish-load', () => { if (w.bar === bar) { themeFrame(w); setFrameLabel(w); syncMuteButtons(); } });
+}
+function dropBar(w) {
+  const bar = w.bar;
+  if (!bar) return;
+  w.bar = null;
+  if (barDrag?.w === w) stopBarDrag();
+  try { w.win.contentView.removeChildView(bar); } catch (e) { logError('detach bar', e); }
+  setTimeout(() => { try { if (!bar.webContents.isDestroyed()) bar.webContents.close(); } catch (e) { logError('close bar', e); } }, 50);
+}
+
+// Dragging by the bar when the system doesn't do it natively: follow the cursor until the button is released.
+let barDrag = null;
+function stopBarDrag() {
+  if (!barDrag) return;
+  const d = barDrag;
+  barDrag = null;
+  clearInterval(d.timer);
+  if (!d.w.closing && !d.w.win.isDestroyed()) saveBounds(d.w);
+}
+ipcMain.on('bar-drag', (e, on) => {
+  stopBarDrag();
+  const w = [...wins.values()].find((x) => x.bar?.webContents === e.sender);
+  if (!on || !w || !editMode) return;
+  const start = screen.getCursorScreenPoint(), [x0, y0] = w.win.getPosition(), t0 = Date.now();
+  barDrag = { w, timer: setInterval(() => {
+    if (w.closing || w.win.isDestroyed() || !editMode || Date.now() - t0 > 60000) return stopBarDrag();
+    const p = screen.getCursorScreenPoint();
+    w.win.setPosition(Math.round(x0 + p.x - start.x), Math.round(y0 + p.y - start.y));
+  }, 16) };
+});
 
 function loadContent(w, reload = false) {
   if (w.type === 'feed') loadFeed(w);
   else if (w.type === 'chat') w.view.webContents.loadFile(path.join(UI, 'chat.html'));
   else if (w.type === 'aura') w.view.webContents.loadFile(path.join(UI, 'aura.html'));
+  else if (w.type === 'music') w.view.webContents.loadFile(path.join(UI, 'music.html'), { query: { opts: JSON.stringify(musicOpts(specOf(w.id) || MUSIC_DEFAULTS)) } });
   else if (reload) loadSource(w, w.gp.source || pickSource(w));
   else startGameplay(w);
 }
 
 function destroyWindow(w) {
   if (storyHost === w) detachStory();
+  dropBar(w);
   w.closing = true;
   wins.delete(w.id);
   // Detach the page first, destroy the window, and only then close the page – closing a page that is
@@ -614,7 +724,7 @@ function setFrameLabel(w) {
   const spec = specOf(w.id);
   if (!spec) return;
   w.win.setTitle(windowLabel(spec));
-  w.win.webContents.executeJavaScript(`document.getElementById('label').textContent = ${JSON.stringify(windowLabel(spec))}`).catch(() => {});
+  barJS(w, `document.getElementById('label').textContent = ${JSON.stringify(windowLabel(spec))}`);
 }
 
 function layout(w) {
@@ -622,6 +732,7 @@ function layout(w) {
   const b = editMode
     ? { x: EDIT_PAD, y: EDIT_BAR, width: Math.max(0, cw - 2 * EDIT_PAD), height: Math.max(0, ch - EDIT_BAR - EDIT_PAD) }
     : { x: 0, y: 0, width: cw, height: ch };
+  if (w.bar) w.bar.setBounds({ x: 0, y: 0, width: cw, height: ch });
   w.view.setBounds(b);
   for (const v of w.extra) v.setBounds(b); // layers on top (story captions)
 }
@@ -630,12 +741,18 @@ function applyMode(w) {
   w.win.setIgnoreMouseEvents(!editMode);
   w.win.setFocusable(editMode); // never steal focus from iRacing while locked
   w.win.setResizable(editMode);
-  w.win.webContents.executeJavaScript(`document.body.classList.toggle('edit', ${editMode})`).catch(() => {});
+  if (editMode) ensureBar(w); else dropBar(w);
   layout(w);
 }
 
 function setEditMode(on) {
   editMode = on;
+  // Locking remembers where every window is, so the next start doesn't open in edit mode just because
+  // a window was never dragged.
+  if (!on) {
+    const missing = [...wins.values()].filter((w) => !cfg.bounds?.[w.id]);
+    if (missing.length) { cfg.bounds = { ...(cfg.bounds || {}) }; for (const w of missing) cfg.bounds[w.id] = w.win.getBounds(); saveSoon(); }
+  }
   if (cfg.launchWithIRacing) applySleep(); // edit mode wakes the windows up even without iRacing
   console.log(`[mode] ${on ? 'edit (clickable)' : 'locked (click-through)'}`);
   for (const w of wins.values()) applyMode(w);
@@ -649,13 +766,14 @@ function flashBadge(w, text, ms = 1500) {
   if (!w) return;
   const js = `(() => {
     let b = document.getElementById('__brainrot_badge');
-    if (!b) {
-      b = document.createElement('div'); b.id = '__brainrot_badge';
-      b.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;' +
-        'background:rgba(0,0,0,.78);color:#fff;font:600 15px system-ui,"Segoe UI",sans-serif;white-space:nowrap;' +
-        'padding:8px 14px;border-radius:999px;pointer-events:none;transition:opacity .3s';
-      document.documentElement.appendChild(b);
-    }
+    if (!b) { b = document.createElement('div'); b.id = '__brainrot_badge'; document.documentElement.appendChild(b); }
+    b.style.cssText = ${JSON.stringify(cfg.theme?.style === 'serious'
+    ? 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;background:rgba(20,20,26,.88);color:#fff;' +
+      'font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;padding:8px 16px;border-radius:999px;' +
+      'box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;transition:opacity .3s'
+    : 'position:fixed;top:12px;left:50%;transform:translateX(-50%) rotate(-2deg);z-index:2147483647;background:#ffff00;color:#000;' +
+      'font:bold 16px ' + paintFontStack() + ';white-space:nowrap;padding:5px 16px;border:3px solid #000;' +
+      'border-radius:255px 15px 225px 15px/15px 225px 15px 255px;box-shadow:3px 4px 0 #000;pointer-events:none;transition:opacity .3s')};
     b.textContent = ${JSON.stringify(text)}; b.style.opacity = '1';
     clearTimeout(window.__brainrotBadgeT);
     window.__brainrotBadgeT = setTimeout(() => { b.style.opacity = '0'; }, ${ms});
@@ -666,7 +784,7 @@ function flashAll(text, ms) { for (const w of wins.values()) flashBadge(w, text,
 
 function syncMuteButtons() {
   for (const w of wins.values()) {
-    w.win.webContents.executeJavaScript(`window.setMuted && window.setMuted(${!!specOf(w.id)?.muted})`).catch(() => {});
+    barJS(w, `window.setMuted && window.setMuted(${!!specOf(w.id)?.muted})`);
   }
 }
 
@@ -674,7 +792,7 @@ function setMuted(id, muted) {
   const spec = specOf(id);
   if (!spec) return;
   spec.muted = muted;
-  flashBadge(wins.get(id), muted ? '🔇 Muted' : '🔊 Sound on');
+  flashBadge(wins.get(id), muted ? 'Muted' : 'Sound on');
 }
 function toggleMute(id) {
   const spec = specOf(id);
@@ -693,11 +811,11 @@ function toggleMuteType(type) {
 function toggleAllMute() {
   cfg.allMuted = !cfg.allMuted;
   saveSoon(); updateVisibility(); refreshTray();
-  flashAll(cfg.allMuted ? '🔇 Everything muted' : '🔊 Sound back on');
+  flashAll(cfg.allMuted ? 'Everything muted' : 'Sound back on');
 }
 
 ipcMain.on('toggle-mute', (e) => {
-  const w = [...wins.values()].find((x) => x.win.webContents === e.sender);
+  const w = [...wins.values()].find((x) => x.bar?.webContents === e.sender);
   if (w) toggleMute(w.id);
 });
 
@@ -713,7 +831,15 @@ function flagActive() {
   return cfg.showWhen === 'yellow' ? caution || local : caution;
 }
 
+let panic = false;
+function togglePanic() {
+  panic = !panic;
+  console.log(`[panic] ${panic ? 'on – everything hidden and muted' : 'off'}`);
+  if (panic && fxWin && !fxWin.isDestroyed()) fxWin.webContents.executeJavaScript("fx.play({ type: 'stop' })").catch(() => {});
+  updateVisibility(); refreshTray();
+}
 function overlayVisible() {
+  if (panic) return false;
   if (hidden) return false;
   if (editMode) return true;
   switch (cfg.showWhen) {
@@ -730,13 +856,15 @@ function updateVisibility() {
     const spec = specOf(w.id);
     if (!spec) continue;
     const show = visible && spec.enabled;
-    if (show && !w.win.isVisible()) { w.win.showInactive(); applyPaused(w); }
-    if (!show && w.win.isVisible()) { w.win.hide(); applyPaused(w); }
+    if (show && !w.win.isVisible()) { w.win.showInactive(); w.hiddenAt = 0; if (w.unloaded) { w.unloaded = false; console.log(`[memory] ${w.id}: reloading`); loadContent(w, true); } applyPaused(w); }
+    if (!show && w.win.isVisible()) { w.win.hide(); w.hiddenAt = Date.now(); applyPaused(w); }
+    if (!show && !w.hiddenAt) w.hiddenAt = Date.now();
     if (show) w.win.setAlwaysOnTop(true, 'screen-saver');
     w.view.webContents.setAudioMuted(!!spec.muted || cfg.allMuted || !show);
   }
   if (radioWin) radioWin.webContents.setAudioMuted(cfg.radio.muted || cfg.allMuted || !visible);
-  if (fxWin) fxWin.webContents.setAudioMuted(!cfg.fx.enabled || cfg.allMuted || (cfg.fx.when === 'overlay' && !visible));
+  syncFx();
+  if (fxWin && !fxWin.isDestroyed()) fxWin.webContents.setAudioMuted(!cfg.fx.enabled || cfg.allMuted || panic || (cfg.fx.when === 'overlay' && !visible));
   applyStory();
 }
 
@@ -766,11 +894,25 @@ function setWindowVolume(id, v) {
   if (!spec) return;
   spec.volume = v;
   const w = wins.get(id);
-  if (w) { applyVolume(w); flashBadge(w, `🔊 Volume ${v}%`); }
+  if (w) { applyVolume(w); flashBadge(w, `Volume ${v}%`); }
   changed();
 }
 
 // Hidden windows stop playing – saves CPU/GPU for the sim (important in caution mode).
+// Free memory: a gameplay or feed window that has been hidden for a while drops its page (Instagram,
+// YouTube) and loads it again when it's shown. Chat, aura and Now Playing are small and keep running.
+function freeHiddenWindows() {
+  const mins = Number(cfg.freeHidden ?? 3);
+  if (!mins) return;
+  for (const w of wins.values()) {
+    if (w.closing || w.unloaded || !w.hiddenAt || w.win.isVisible() || (w.type !== 'gameplay' && w.type !== 'feed')) continue;
+    if (Date.now() - w.hiddenAt < mins * 60000) continue;
+    w.unloaded = true;
+    console.log(`[memory] ${w.id}: hidden for ${mins} min – page unloaded until it shows again`);
+    w.view.webContents.loadURL('about:blank').catch(() => {});
+  }
+}
+
 function applyPaused(w) {
   if (!w || w.closing) return;
   const paused = !w.win.isVisible();
@@ -827,7 +969,7 @@ function startGameplay(w) {
   w.playKey = playKey(specOf(w.id) || {});
   w.gp.source = pickSource(w);
   w.gp.startedAt = Date.now();
-  w.pendingBadge = `▶ ${SOURCES[w.gp.source].label}`;
+  w.pendingBadge = `Now playing: ${SOURCES[w.gp.source].label}`;
   loadSource(w, w.gp.source);
   setFrameLabel(w);
   console.log(`[gameplay] ${w.id}: ${w.gp.source}`);
@@ -843,14 +985,14 @@ function switchGameplay(w) {
   w.gp.startedAt = Date.now();
   w.view.webContents.executeJavaScript('window.nextGameplay && window.nextGameplay()').catch(() => {});
   const kind = SOURCES[w.gp.source]?.kind;
-  flashBadge(w, `▶ ${SOURCES[w.gp.source].label} – ${kind === 'sim' ? 'new round' : 'another video'}`, 2200);
+  flashBadge(w, `${SOURCES[w.gp.source].label} – ${kind === 'sim' ? 'new round' : 'another video'}`, 2200);
 }
 
 function startSwitchTimers() {
   setInterval(() => {
     for (const w of wins.values()) {
       const spec = specOf(w.id);
-      if (w.type !== 'gameplay' || !spec?.enabled) continue;
+      if (w.type !== 'gameplay' || !spec?.enabled || w.unloaded || !w.win.isVisible()) continue; // no switching while hidden
       const secs = Number(spec.switchEvery) || 0;
       if (secs > 0 && Date.now() - w.gp.startedAt >= secs * 1000) switchGameplay(w);
     }
@@ -867,11 +1009,12 @@ let storiesFetchedAt = 0;
 const BUILTIN_STORIES = JSON.parse(fs.readFileSync(path.join(UI, 'stories.json'), 'utf8'));
 
 function makeStoryView() {
-  storyView = new WebContentsView({ webPreferences: { backgroundThrottling: false, contextIsolation: true, sandbox: true } });
+  storyView = new WebContentsView({ webPreferences: { spellcheck: false, backgroundThrottling: false, contextIsolation: true, sandbox: true } });
   storyView.setBackgroundColor('#00000000');
   storyView.webContents.loadFile(path.join(UI, 'story.html'));
   storyView.webContents.on('did-finish-load', () => { pushStories(); applyStory(); });
-  storyView.webContents.on('render-process-gone', () => setTimeout(() => storyView.webContents.reload(), 2000));
+  const v = storyView;
+  v.webContents.on('render-process-gone', () => setTimeout(() => { if (storyView === v && !v.webContents.isDestroyed()) v.webContents.reload(); }, 2000));
 }
 
 function storyTarget() {
@@ -951,6 +1094,14 @@ function pushStories() {
 }
 
 function applyStory() {
+  // The story layer page only exists while stories are on.
+  if (cfg.story.enabled && !storyView) { if (app.isReady()) { makeStoryView(); attachStory(); } return; } // its load calls back here
+  if (!cfg.story.enabled && storyView) {
+    detachStory();
+    const v = storyView; storyView = null;
+    setTimeout(() => { try { if (!v.webContents.isDestroyed()) v.webContents.close(); } catch (e) { logError('close story', e); } }, 50);
+    return;
+  }
   if (!storyView) return;
   attachStory();
   const active = !!cfg.story.enabled && overlayVisible() && !!storyHost;
@@ -966,18 +1117,24 @@ function applyStory() {
 // ---------------------------------------------------------------------------------------------
 let radioWin = null;
 function applyRadio(reload = true) {
+  // The hidden radio player only exists while a station is playing.
+  const station = sleeping() ? null : RADIO_STATIONS[cfg.radio.station];
+  if (!station) {
+    if (radioWin) { const r = radioWin; radioWin = null; try { r.destroy(); } catch (e) { logError('close radio', e); } }
+    updateVisibility();
+    return;
+  }
   if (!radioWin) {
+    reload = true;
     radioWin = new BrowserWindow({
       show: false, width: 400, height: 300, skipTaskbar: true,
-      webPreferences: { partition: 'persist:gameplay', backgroundThrottling: false, contextIsolation: true, sandbox: true },
+      webPreferences: { spellcheck: false, partition: 'persist:gameplay', backgroundThrottling: false, contextIsolation: true, sandbox: true },
     });
     radioWin.webContents.setUserAgent(chromeLikeUA());
     radioWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
   }
   if (reload) {
-    const st = sleeping() ? null : RADIO_STATIONS[cfg.radio.station];
-    if (!st) radioWin.loadURL('about:blank');
-    else radioWin.loadURL(ytPlayerURL({ videos: JSON.stringify(st.videos), volume: String(cfg.radio.volume ?? 35) }));
+    radioWin.loadURL(ytPlayerURL({ videos: JSON.stringify(station.videos), volume: String(cfg.radio.volume ?? 35) }));
   } else {
     radioWin.webContents.executeJavaScript(`window.setVolume && setVolume(${Number(cfg.radio.volume) || 35})`).catch(() => {});
   }
@@ -1172,8 +1329,15 @@ function loadFeed(w) {
   setFrameLabel(w);
 }
 
-async function probe(wc) {
-  try { return await wc.executeJavaScript(PROBE_JS, true); } catch { return null; }
+// One probe per page at a time: a page that is still loading queues scripts until it finishes,
+// so polling it every second used to pile up waiting calls (and listeners) without limit.
+const probing = new WeakMap();
+function probe(wc) {
+  if (!wc || wc.isDestroyed()) return Promise.resolve(null);
+  if (probing.has(wc)) return probing.get(wc);
+  const p = wc.executeJavaScript(PROBE_JS, true).catch(() => null).finally(() => probing.delete(wc));
+  probing.set(wc, p);
+  return p;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1230,7 +1394,10 @@ async function tickFeed(w) {
   if (!spec || !spec.enabled || !spec.autoAdvance || !overlayVisible() || adv.busy || w.closing) return;
   if (loggedIn[spec.platform] === false) return;               // don't type into a login form
   if (Date.now() - w.lastUserInput < USER_PAUSE_MS) return;     // you're using it yourself
-  const r = await probe(w.view.webContents);
+  if (adv.probing) return;                                      // last check hasn't answered yet (page still loading)
+  adv.probing = true;
+  let r;
+  try { r = await probe(w.view.webContents); } finally { adv.probing = false; }
   const now = Date.now();
 
   if (!r) {
@@ -1271,6 +1438,227 @@ function pollIRacing() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Music: what's playing, for the Now Playing window and the chat
+//
+// Windows: the system media controls (what the volume-key pop-up shows) via a small PowerShell script,
+// Spotify first, any other player otherwise. macOS: Spotify's AppleScript. Plus fake test songs.
+// The music itself keeps playing in Spotify; this only reads it and sends play / pause / next / previous.
+// ---------------------------------------------------------------------------------------------
+const MEDIA_READER_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation?1' })[0]
+function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); if ($task.Wait(3000)) { $task.Result } else { $null } }
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+[void][Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$only = ($env:BR_MEDIA_SOURCE -eq 'spotify')
+$in = [Console]::In; $cmdTask = $in.ReadLineAsync()
+$lastKey = ''; $n = 0
+while ($true) {
+  $out = $null; $force = $false
+  try {
+    $sessions = @($mgr.GetSessions())
+    $s = $sessions | Where-Object { $_.SourceAppUserModelId -match 'spotify' } | Select-Object -First 1
+    if (-not $s -and -not $only) { $s = $mgr.GetCurrentSession() }
+    if ($cmdTask.IsCompleted) {
+      $cmd = $cmdTask.Result
+      if ($cmd -eq $null) { break }
+      $cmdTask = $in.ReadLineAsync(); $force = $true
+      if ($s) {
+        $op = $null
+        if ($cmd -eq 'toggle') { $op = $s.TryTogglePlayPauseAsync() } elseif ($cmd -eq 'next') { $op = $s.TrySkipNextAsync() } elseif ($cmd -eq 'prev') { $op = $s.TrySkipPreviousAsync() }
+        if ($op) { [void](Await $op ([bool])); Start-Sleep -Milliseconds 350 }
+      }
+    }
+    if (($n % 4) -eq 0 -or $force) {
+      if (-not $s) { $out = '{"none":true}' }
+      else {
+        $p = Await ($s.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
+        $pb = $s.GetPlaybackInfo(); $tl = $s.GetTimelineProperties()
+        $playing = ([string]$pb.PlaybackStatus -eq 'Playing')
+        $pos = $tl.Position.TotalSeconds
+        if ($playing -and $tl.LastUpdatedTime.Year -gt 2000) { $pos += ([DateTimeOffset]::Now - $tl.LastUpdatedTime).TotalSeconds }
+        $o = [ordered]@{ title = [string]$p.Title; artist = [string]$p.Artist; album = [string]$p.AlbumTitle; playing = $playing
+          position = [math]::Round($pos, 1); duration = [math]::Round(($tl.EndTime - $tl.StartTime).TotalSeconds, 1); app = [string]$s.SourceAppUserModelId }
+        $key = $o.app + '|' + $o.title + '|' + $o.artist
+        if ($key -ne $lastKey) {
+          $lastKey = $key; $o.art = ''
+          if ($p.Thumbnail) { try {
+            $st = Await ($p.Thumbnail.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+            $ns = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($st); $ms = New-Object System.IO.MemoryStream; $ns.CopyTo($ms)
+            $o.art = [Convert]::ToBase64String($ms.ToArray()); $ns.Dispose(); $ms.Dispose()
+          } catch {} }
+        }
+        $out = ($o | ConvertTo-Json -Compress)
+      }
+    }
+  } catch { $out = '{"none":true}'; [Console]::Error.WriteLine($_.Exception.Message) }
+  if ($out) { [Console]::Out.WriteLine('M ' + $out); [Console]::Out.Flush() }
+  $n++
+  Start-Sleep -Milliseconds 250
+}
+`;
+const MAC_SPOTIFY = `tell application "Spotify"
+  if player state is stopped then return "STOPPED"
+  set t to current track
+  return (name of t) & tab & (artist of t) & tab & (album of t) & tab & (player state as string) & tab & (player position as string) & tab & ((duration of t) as string) & tab & (artwork url of t)
+end tell`;
+const FAKE_SONGS = [
+  ['Turn One Panic', 'DJ Lift & Coast', 'Lap 1 Chaos', 187], ['Apex Predator (Pit Lane Mix)', 'The Marbles', 'Gravel Trap Sessions', 214],
+  ['Fuel Saving Arc', 'Lo-Fi Stewards', 'Beats To Lift And Coast To', 166], ['Meatball Flag', 'Tyre Whisperer', 'Held Together By Vibes', 198],
+  ['Sector Two Goes Hard', 'Rev Limiter', 'BRAP BRAP', 152], ['Elevator Music From Pit Lane (Extended Version)', 'The Pace Car', 'Under Caution', 241],
+];
+let media = { none: true };              // what's playing now (art = data/https URL or null)
+let mediaReader = null, mediaReaderSource = '', mediaMacTimer = null, mediaMacBusy = false, mediaFake = null;
+let mediaTrackKey = '', mediaTrackAt = 0, mediaLastArtist = '', mediaArtSentFor = '';
+const needsMedia = () => cfg.media?.enabled !== false && (cfg.windows.some((s) => s.type === 'music' && s.enabled)
+  || (cfg.media?.chat !== false && cfg.windows.some((s) => s.type === 'chat')));
+
+function syncMediaReader(restart = false) {
+  if (mediaFake) return;
+  const want = needsMedia() && !sleeping();
+  if (restart || !want) stopMediaReader();
+  if (!want) { if (!media.none) setMedia({ none: true }); return; }
+  if (process.platform === 'win32') { if (!mediaReader) startMediaReaderWin(); }
+  else if (process.platform === 'darwin' && !mediaMacTimer) { mediaMacTimer = setInterval(pollMacSpotify, 1500); pollMacSpotify(); }
+}
+function stopMediaReader() {
+  if (mediaReader) { const p = mediaReader; mediaReader = null; try { p.stdin.end(); } catch {} try { p.kill(); } catch {} }
+  if (mediaMacTimer) { clearInterval(mediaMacTimer); mediaMacTimer = null; }
+}
+function startMediaReaderWin() {
+  const { spawn } = require('child_process');
+  const encoded = Buffer.from(MEDIA_READER_PS, 'utf16le').toString('base64');
+  mediaReaderSource = cfg.media?.source || 'auto';
+  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, BR_MEDIA_SOURCE: mediaReaderSource } });
+  mediaReader = p;
+  let buf = '';
+  p.stdout.setEncoding('utf8');
+  p.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (line.startsWith('M ')) { try { setMedia(JSON.parse(line.slice(2))); } catch {} }
+    }
+  });
+  p.stderr.on('data', (d) => logError('media reader', d.toString().trim().slice(0, 300)));
+  p.on('exit', (code) => {
+    if (mediaReader !== p) return;
+    mediaReader = null;
+    if (!quitting && needsMedia() && !mediaFake) { logError('media reader', `stopped (${code}), restarting`); setTimeout(() => syncMediaReader(), 5000); }
+  });
+}
+function pollMacSpotify() {
+  if (mediaMacBusy) return;
+  mediaMacBusy = true;
+  const { execFile } = require('child_process');
+  // Only ask Spotify when it's already running (asking a closed app would launch it).
+  execFile('pgrep', ['-x', 'Spotify'], (notRunning) => {
+    if (notRunning) { mediaMacBusy = false; setMedia({ none: true }); return; }
+    execFile('osascript', ['-e', MAC_SPOTIFY], { timeout: 4000 }, (err, out) => {
+      mediaMacBusy = false;
+      if (err || !out || out.trim() === 'STOPPED') { setMedia({ none: true }); return; }
+      const [title, artist, album, state, pos, dur, art] = out.replace(/\n$/, '').split('\t');
+      const key = `${title}|${artist}`;
+      setMedia({ title, artist, album, playing: state === 'playing', position: Number(String(pos).replace(',', '.')) || 0,
+        duration: (Number(dur) || 0) / 1000, app: 'Spotify', ...(key !== mediaTrackKey ? { art: art || '' } : {}) });
+    });
+  });
+}
+
+// Fake songs: try the window and the chat without any music app (Hub / tray / --simulate-music).
+function startFakeMedia(minutes = 3) {
+  stopMediaReader();
+  if (mediaFake) clearInterval(mediaFake.timer);
+  const f = { i: 0, pos: 0, playing: true, until: Date.now() + minutes * 60000 };
+  const emit = (newTrack) => {
+    const [title, artist, album, duration] = FAKE_SONGS[f.i % FAKE_SONGS.length];
+    setMedia({ title, artist, album, duration, position: f.pos, playing: f.playing, app: 'iBrainrot test songs', fake: true, ...(newTrack ? { art: '' } : {}) });
+  };
+  f.timer = setInterval(() => {
+    if (Date.now() > f.until) return stopFakeMedia();
+    if (f.playing) f.pos += 1;
+    if (f.pos >= 25) { f.i++; f.pos = 0; emit(true); } else emit(false); // a new test song every 25 s
+  }, 1000);
+  f.command = (c) => {
+    if (c === 'toggle') f.playing = !f.playing;
+    if (c === 'next') { f.i++; f.pos = 0; f.playing = true; }
+    if (c === 'prev') { f.i = Math.max(0, f.i - 1); f.pos = 0; f.playing = true; }
+    emit(c !== 'toggle');
+  };
+  mediaFake = f;
+  console.log('[music] test songs for', minutes, 'minutes');
+  emit(true);
+  refreshTray();
+}
+function stopFakeMedia() {
+  if (!mediaFake) return;
+  clearInterval(mediaFake.timer); mediaFake = null;
+  setMedia({ none: true });
+  syncMediaReader();
+  refreshTray();
+}
+
+function mediaCommand(c) {
+  if (!['toggle', 'next', 'prev'].includes(c)) return;
+  if (mediaFake) return mediaFake.command(c);
+  if (mediaReader) { try { mediaReader.stdin.write(c + '\n'); } catch (e) { logError('media command', e); } return; }
+  if (process.platform === 'darwin') {
+    const verb = { toggle: 'playpause', next: 'next track', prev: 'previous track' }[c];
+    require('child_process').execFile('pgrep', ['-x', 'Spotify'], (notRunning) => {
+      if (!notRunning) require('child_process').execFile('osascript', ['-e', `tell application "Spotify" to ${verb}`], { timeout: 4000 }, () => setTimeout(pollMacSpotify, 300));
+    });
+  }
+}
+ipcMain.on('media-cmd', (_e, c) => mediaCommand(c));
+
+const cleanSongTitle = (t) => String(t || '').replace(/\s*[([](feat|ft|with|prod|remaster|live|from)[^)\]]*[)\]]/ig, '').replace(/\s+-\s+(\d{4}\s+)?remaster(ed)?.*$/i, '').trim();
+function setMedia(m) {
+  if (!m || m.none || !m.title) {
+    if (!media.none) { media = { none: true }; mediaTrackKey = ''; musicEvent({ type: 'stop' }); pushMedia(); pushHub(); }
+    return;
+  }
+  const prev = media, key = `${m.title}|${m.artist}`;
+  let art = key === mediaTrackKey ? prev.art : null;
+  if (m.art !== undefined) art = m.art ? (/^(https?:|data:)/.test(m.art) ? m.art : `data:image/png;base64,${m.art}`) : null;
+  media = { title: m.title, artist: m.artist || '', album: m.album || '', playing: !!m.playing, position: Number(m.position) || 0,
+    duration: Number(m.duration) || 0, app: m.app || '', fake: !!m.fake, art };
+  if (key !== mediaTrackKey) {
+    const skipped = !!mediaTrackKey && Date.now() - mediaTrackAt < 30000;
+    const sameArtist = !!mediaLastArtist && !!media.artist && media.artist === mediaLastArtist;
+    mediaTrackKey = key; mediaTrackAt = Date.now(); mediaLastArtist = media.artist;
+    console.log(`[music] ${media.title} – ${media.artist}${media.app ? ` (${media.app})` : ''}`);
+    musicEvent({ type: 'track', title: cleanSongTitle(media.title) || media.title, artist: media.artist, skipped, sameArtist });
+  } else if (!prev.none && prev.playing && !media.playing) musicEvent({ type: 'pause' });
+  else if (!prev.none && !prev.playing && media.playing) musicEvent({ type: 'resume' });
+  pushMedia();
+  if (prev.none || key !== `${prev.title}|${prev.artist}` || prev.playing !== media.playing) pushHub(); // the Hub only needs song / play-state changes
+}
+// Sends what's playing to Now Playing windows (the cover only when it changes) and OBS sources.
+function pushMedia(full = false) {
+  const withArt = full || mediaArtSentFor !== mediaTrackKey;
+  if (withArt) mediaArtSentFor = mediaTrackKey;
+  const { art, ...lite } = media;
+  const msg = withArt && !media.none ? { ...lite, art } : lite;
+  for (const w of wins.values()) if (w.type === 'music') w.view.webContents.executeJavaScript(`window.onMedia && onMedia(${JSON.stringify(msg)})`).catch(() => {});
+  broadcast({ kind: 'media', media: msg });
+}
+function pushMusicWindow(w) {
+  const spec = specOf(w.id);
+  if (!spec) return;
+  w.view.webContents.executeJavaScript(`window.setOptions && setOptions(${JSON.stringify(musicOpts(spec))}); window.onMedia && onMedia(${JSON.stringify(media)})`).catch(() => {});
+}
+function musicEvent(e) {
+  broadcast({ kind: 'music', event: e });
+  if (cfg.media?.chat === false && e.type !== 'stop') return;
+  for (const w of wins.values()) if (w.type === 'chat') w.view.webContents.executeJavaScript(`window.onMusic && onMusic(${JSON.stringify(e)})`).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------------------------
 // iRacing flags (for "only during cautions")
 //
 // iRacing publishes live telemetry in a shared-memory block ("Local\IRSDKMemMapFileName", layout
@@ -1280,7 +1668,7 @@ function pollIRacing() {
 const FLAG_READER_PS = String.raw`
 $ErrorActionPreference = 'Stop'
 try { Add-Type -AssemblyName System.Core } catch {}
-$names = @('SessionFlags','PlayerCarMyIncidentCount','PlayerCarPosition','OnPitRoad','Lap','LapBestLapTime','IsOnTrack','SessionState','SessionNum','SessionUniqueID','CarLeftRight')
+$names = @('SessionFlags','PlayerCarMyIncidentCount','PlayerCarPosition','OnPitRoad','Lap','LapBestLapTime','IsOnTrack','SessionState','SessionNum','SessionUniqueID','CarLeftRight','PlayerTrackSurface','FuelLevelPct','EngineWarnings','SessionTimeRemain')
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $acc = $null; $mmf = $null; $vars = $null; $infoVer = -1; $types = ''; $last = ''; $quiet = 0
 while ($true) {
@@ -1399,7 +1787,7 @@ function onFlagsChanged() {
     lastFlagActive = active;
     console.log(`[flags] ${active ? 'CAUTION – showing overlay' : 'caution over – hiding overlay'} (flags 0x${sim.flags.toString(16)}, ${sim.state})`);
     updateVisibility();
-    if (active) setTimeout(() => flashAll(cfg.showWhen === 'yellow' ? '🟡 Yellow flag – brainrot time' : '🟡 Caution – brainrot time', 2500), 300);
+    if (active) setTimeout(() => flashAll(cfg.showWhen === 'yellow' ? 'Yellow flag – brainrot time' : 'Caution – brainrot time', 2500), 300);
   }
   refreshTray();
 }
@@ -1411,10 +1799,16 @@ let prevT = null;
 let lapIncidents = 0;
 const aura = { total: 0, session: null };
 const AURA_DELTAS = { overtake: 750, lostPosition: -500, incident: -1000, bestLap: 1500, cleanLap: 100, green: 250,
-  cleanStreak: 500, milestone: 250, alongside: 50 };
+  cleanStreak: 500, milestone: 250, alongside: 50, offTrack: -300, blueFlag: -150, blackFlag: -2500, meatball: -800, lowFuel: -100,
+  limiter: 200, stalled: -1500, finalMinutes: 500 };
 const AURA_REASON = { overtake: 'overtake', lostPosition: 'lost a place', incident: 'crash out', bestLap: 'personal best',
   cleanLap: 'clean lap', green: 'survived the caution', checkered: 'finish', cleanStreak: 'clean streak', milestone: 'lap milestone',
-  alongside: 'wheel to wheel' };
+  alongside: 'wheel to wheel', offTrack: 'grass inspection', blueFlag: 'getting lapped', blackFlag: 'black flag', meatball: 'held together by tape',
+  lowFuel: 'running on fumes', limiter: 'cooking on the limiter', stalled: 'stalled it', finalMinutes: 'final minutes', pitStop: 'pit stop' };
+// Per-event cooldowns so a twitchy value can't spam the same reaction.
+const lastEvent = {};
+const cooled = (type, ms) => { if (Date.now() - (lastEvent[type] || 0) < ms) return false; lastEvent[type] = Date.now(); return true; };
+let limiterSince = 0, stallSince = 0, finalHype = '';
 let cleanStreak = 0;
 let lastAlongside = 0;
 
@@ -1472,7 +1866,56 @@ function onTelemetry(t) {
   if (caution(t.SessionFlags) && !caution(p.SessionFlags)) raceEvent({ type: 'caution' });
   if (!caution(t.SessionFlags) && caution(p.SessionFlags) && t.SessionState === 4) raceEvent({ type: 'green' });
   if (isRace && (t.SessionFlags & FLAG.checkered) && !(p.SessionFlags & FLAG.checkered)) raceEvent({ type: 'checkered', pos: t.PlayerCarPosition });
+
+  // More reactions (values that are missing from older data simply never trigger).
+  const rising = (bit) => (t.SessionFlags & bit) && !(p.SessionFlags & bit);
+  if (racing && t.PlayerTrackSurface === TRACK.offTrack && p.PlayerTrackSurface === TRACK.onTrack && !t.OnPitRoad && cooled('offTrack', 8000)) raceEvent({ type: 'offTrack' });
+  if (isRace && rising(FLAG.blue) && cooled('blueFlag', 20000)) raceEvent({ type: 'blueFlag' });
+  if (rising(FLAG.black) && cooled('blackFlag', 30000)) raceEvent({ type: 'blackFlag' });
+  if (rising(FLAG.repair) && cooled('meatball', 30000)) raceEvent({ type: 'meatball' });
+  if (racing && t.FuelLevelPct > 0 && t.FuelLevelPct < 0.08 && p.FuelLevelPct >= 0.08 && cooled('lowFuel', 120000)) raceEvent({ type: 'lowFuel', pct: t.FuelLevelPct });
+  const rev = racing && !t.OnPitRoad && (t.EngineWarnings & ENGINE.revLimiter);
+  if (!rev) limiterSince = 0;
+  else if (!limiterSince) limiterSince = Date.now();
+  else if (Date.now() - limiterSince > 1200 && cooled('limiter', 30000)) raceEvent({ type: 'limiter' });
+  if (t.IsOnTrack && (t.EngineWarnings & ENGINE.stalled) && !(p.EngineWarnings & ENGINE.stalled) && cooled('stalled', 30000)) raceEvent({ type: 'stalled' });
+  if (isRace && t.SessionState === 4 && p.SessionTimeRemain > 300 && t.SessionTimeRemain <= 300 && t.SessionTimeRemain > 0 && finalHype !== key) {
+    finalHype = key; raceEvent({ type: 'finalMinutes' });
+  }
+  // Pit stop timer: time spent in the pit box.
+  if (t.PlayerTrackSurface === TRACK.inPitStall && p.PlayerTrackSurface !== TRACK.inPitStall) { stallSince = Date.now(); raceEvent({ type: 'pitStall' }); }
+  if (t.PlayerTrackSurface !== TRACK.inPitStall && p.PlayerTrackSurface === TRACK.inPitStall && stallSince) {
+    const secs = (Date.now() - stallSince) / 1000; stallSince = 0;
+    if (secs > 1.5) raceEvent({ type: 'pitStop', secs: Math.round(secs * 10) / 10 });
+  }
+  spotterWatch(t, p, isRace && racing && !t.OnPitRoad);
 }
+
+// ---- Fake spotter: a radio voice calling cars beside you (and a few flags) ----------------------
+// CarLeftRight: 1 clear, 2 car left, 3 car right, 4 three wide, 5 two cars left, 6 two cars right.
+let spotSaid = 1, spotLastAt = 0, spotTimer = null;
+function spotterWatch(t, p, active) {
+  if (!active) { clearTimeout(spotTimer); spotTimer = null; spotSaid = 1; return; }
+  const v = t.CarLeftRight;
+  if (v === p.CarLeftRight || v < 1 || v > 6) return;
+  clearTimeout(spotTimer);
+  // Wait a moment so a car that's only there for a blink doesn't get a call.
+  spotTimer = setTimeout(() => {
+    if (!prevT || prevT.CarLeftRight !== v || v === spotSaid) return;
+    if (v === 1 && spotSaid === 1) return;               // "clear" only after a car was called
+    if (v !== 1 && Date.now() - spotLastAt < 1800) return; // don't machine-gun car calls
+    spotSaid = v; spotLastAt = Date.now();
+    spotCall({ car: v });
+  }, v === 1 ? 500 : 350);
+}
+function spotCall(what) {
+  if (!cfg.fx?.spotter || !fxWin || fxWin.isDestroyed() || quitting || !cfg.fx.enabled || cfg.allMuted || panic) return;
+  if (cfg.fx.when === 'overlay' && !overlayVisible()) return;
+  console.log('[spotter]', what.car ? ['', 'clear', 'car left', 'car right', 'three wide', 'two left', 'two right'][what.car] : what.event);
+  const opts = { volume: (Number(cfg.fx.volume) || 70) / 100 };
+  fxWin.webContents.executeJavaScript(`window.fx && fx.spot(${JSON.stringify(what)}, ${JSON.stringify(opts)})`).catch(() => {});
+}
+const SPOT_EVENTS = ['caution', 'green', 'whiteFlag', 'raceStart', 'blueFlag', 'blackFlag', 'meatball', 'offTrack', 'lowFuel', 'limiter', 'finalMinutes', 'pitStall', 'checkered', 'stalled'];
 
 function pushAura(w) {
   w.view.webContents.executeJavaScript(`window.onAura && onAura(${JSON.stringify({ total: aura.total, reset: true })})`).catch(() => {});
@@ -1492,11 +1935,14 @@ function raceEvent(e, opts = {}) {
   if (e.type === 'lostPosition') delta *= e.lost || 1;
   if (e.type === 'incident') delta *= e.amount || 1;
   if (e.type === 'checkered') delta = e.pos === 1 ? 10000 : e.pos <= 3 ? 5000 : 1500;
+  if (e.type === 'pitStop') delta = e.secs < 20 ? 400 : e.secs > 40 ? -300 : 100;
+  if (delta > 0 && finalHype && prevT && finalHype === `${prevT.SessionUniqueID}/${prevT.SessionNum}`) delta *= 2; // final minutes: double gains
   if (delta) { aura.total += delta; pushAuraAll({ delta, reason: AURA_REASON[e.type] }); }
   for (const w of wins.values()) if (w.type === 'chat') w.view.webContents.executeJavaScript(`window.onRaceEvent && onRaceEvent(${JSON.stringify(e)})`).catch(() => {});
   broadcast({ kind: 'race', event: e });
-  if (opts.quiet) { fxWin?.webContents.executeJavaScript("fx.play({ type: 'stop' })").catch(() => {}); return; }
+  if (opts.quiet) { if (!fxWin || fxWin.isDestroyed()) return; fxWin.webContents.executeJavaScript("fx.play({ type: 'stop' })").catch(() => {}); return; }
   playFx(e);
+  if (SPOT_EVENTS.includes(e.type)) setTimeout(() => spotCall({ event: e.type }), 2600); // after the hype voice line
   if (e.type === 'incident' && cfg.fx.enabled && cfg.fx.shake && overlayVisible()) shakeWindows(Math.min(3, e.amount || 1));
 }
 
@@ -1504,13 +1950,19 @@ function raceEvent(e, opts = {}) {
 let fxWin = null;
 function makeFxWindow() {
   fxWin = new BrowserWindow({ show: false, width: 300, height: 200, skipTaskbar: true,
-    webPreferences: { backgroundThrottling: false, contextIsolation: true, sandbox: true } });
+    webPreferences: { spellcheck: false, backgroundThrottling: false, contextIsolation: true, sandbox: true } });
   fxWin.loadFile(path.join(UI, 'fx.html'));
   fxWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
   updateVisibility();
 }
+// The sound engine page only exists while event sounds are on.
+function syncFx() {
+  if (!app.isReady()) return;
+  if (cfg.fx?.enabled && !fxWin) makeFxWindow();
+  else if (!cfg.fx?.enabled && fxWin) { const f = fxWin; fxWin = null; try { f.destroy(); } catch (e) { logError('close fx', e); } }
+}
 function playFx(e) {
-  if (!fxWin || !cfg.fx.enabled) return;
+  if (!fxWin || fxWin.isDestroyed() || quitting || !cfg.fx.enabled || panic) return;
   if (cfg.fx.when === 'overlay' && !overlayVisible() && e.type !== 'pitOut') return;
   const opts = { volume: (Number(cfg.fx.volume) || 70) / 100, voice: !!cfg.fx.voice && !cfg.allMuted, level: cfg.fx.level || 'spicy' };
   fxWin.webContents.executeJavaScript(`fx.play(${JSON.stringify(e)}, ${JSON.stringify(opts)})`).catch(() => {});
@@ -1541,13 +1993,18 @@ let simTimer = null;
 function simulateRace() {
   if (simTimer) return;
   const state = { SessionUniqueID: 990000 + Math.floor(Math.random() * 999), SessionNum: 2, Types: '0=Practice;1=Qualify;2=Race;',
-    SessionState: 3, SessionFlags: 0x4, PlayerCarMyIncidentCount: 0, PlayerCarPosition: 12, OnPitRoad: 0, Lap: 0, LapBestLapTime: -1, IsOnTrack: 1 };
+    SessionState: 3, SessionFlags: 0x4, PlayerCarMyIncidentCount: 0, PlayerCarPosition: 12, OnPitRoad: 0, Lap: 0, LapBestLapTime: -1, IsOnTrack: 1,
+    CarLeftRight: 1, PlayerTrackSurface: 3, FuelLevelPct: 0.5, EngineWarnings: 0, SessionTimeRemain: 600 };
   const steps = [
     [0, {}], [2, { SessionState: 4, Lap: 1 }], [4, { PlayerCarPosition: 10 }], [7, { PlayerCarMyIncidentCount: 2 }],
     [9, { Lap: 2, LapBestLapTime: 31.4 }], [11, { Lap: 3, LapBestLapTime: 30.9 }], [13, { PlayerCarPosition: 11 }],
     [15, { SessionFlags: 0xC000 }], [17, { OnPitRoad: 1 }], [23, { OnPitRoad: 0 }], [26, { SessionFlags: 0x4 }],
     [28, { PlayerCarPosition: 8 }], [30, { Lap: 4 }], [32, { PlayerCarMyIncidentCount: 6 }], [35, { PlayerCarPosition: 6, Lap: 5 }],
-    [33.5, { CarLeftRight: 3 }], [34.5, { CarLeftRight: 1 }], [36, { SessionFlags: 0x6 }],
+    [33.5, { CarLeftRight: 3 }], [34.2, { CarLeftRight: 4 }], [35.2, { CarLeftRight: 1 }], [36, { SessionFlags: 0x6 }],
+    [3, { CarLeftRight: 2 }], [4.6, { CarLeftRight: 1 }], [6, { PlayerTrackSurface: 0 }], [7.5, { PlayerTrackSurface: 3 }],
+    [8, { EngineWarnings: 0x20 }], [9.8, { EngineWarnings: 0 }], [12, { SessionFlags: 0x24 }], [13.5, { SessionFlags: 0x4 }],
+    [17, { PlayerTrackSurface: 2 }], [18.5, { PlayerTrackSurface: 1 }], [21.5, { PlayerTrackSurface: 2 }], [23, { PlayerTrackSurface: 3 }],
+    [27, { SessionFlags: 0x100004 }], [28.5, { SessionFlags: 0x4 }], [29, { FuelLevelPct: 0.06 }], [31, { SessionTimeRemain: 290 }],
     [38, { SessionFlags: 0x5, SessionState: 5 }], [44, null],
   ];
   steps.sort((a, b) => a[0] - b[0]); // play the steps in time order
@@ -1669,6 +2126,12 @@ function simpleMenu(spec) {
     ...(spec.type === 'chat' ? [{ label: `Chat speed (${(Number(spec.viewers) || 1000).toLocaleString('en')} viewers)`, submenu: CHAT_SIZES.map(([label, v]) =>
       radioItem(label, (Number(spec.viewers) || 1000) === v, () => setChatSize(spec.id, v))) }] : []),
     ...(spec.type === 'chat' || spec.type === 'aura' ? [{ label: 'Simulate a race to try it', click: simulateRace }] : []),
+    ...(spec.type === 'music' ? [
+      { label: `Layout (${({ card: 'Card', compact: 'Compact', vinyl: 'Vinyl' })[spec.layout || 'card']})`, submenu: [['card', 'Card'], ['compact', 'Compact strip'], ['vinyl', 'Spinning vinyl']].map(([v, l]) =>
+        radioItem(l, (spec.layout || 'card') === v, () => setWindowProp(spec.id, 'layout', v))) },
+      { label: 'Play / pause', click: () => mediaCommand('toggle') }, { label: 'Next song', click: () => mediaCommand('next') },
+      { label: 'Previous song', click: () => mediaCommand('prev') }, { label: 'Try with test songs', click: () => startFakeMedia() },
+    ] : []),
     { type: 'separator' },
     { label: 'Remove this window', click: () => removeWindow(spec.id) },
   ];
@@ -1680,11 +2143,12 @@ function fxMenu() {
   return [
     { label: 'On', type: 'checkbox', checked: f.enabled, click: () => set('enabled', !f.enabled) },
     { label: 'Voice lines', type: 'checkbox', checked: f.voice, click: () => set('voice', !f.voice) },
+    { label: 'Fake spotter', type: 'checkbox', checked: f.spotter !== false, click: () => set('spotter', f.spotter === false) },
     { label: 'Screen shake on crashes', type: 'checkbox', checked: f.shake, click: () => set('shake', !f.shake) },
     { label: `Brainrot level (${({ mild: 'Mild', spicy: 'Spicy', unhinged: 'Unhinged' })[f.level || 'spicy']})`, submenu: [
-      radioItem('😌 Mild – one sound, fewer voice lines', f.level === 'mild', () => set('level', 'mild')),
-      radioItem('🌶️ Spicy – combos and voice lines', (f.level || 'spicy') === 'spicy', () => set('level', 'spicy')),
-      radioItem('🤪 Unhinged – extra random chaos and squeaky echoes', f.level === 'unhinged', () => set('level', 'unhinged')),
+      radioItem('Mild – one sound, fewer voice lines', f.level === 'mild', () => set('level', 'mild')),
+      radioItem('Spicy – combos and voice lines', (f.level || 'spicy') === 'spicy', () => set('level', 'spicy')),
+      radioItem('Unhinged – extra random chaos and squeaky echoes', f.level === 'unhinged', () => set('level', 'unhinged')),
     ] },
     { label: `Volume (${f.volume}%)`, submenu: [100, 85, 70, 50, 35, 20].map((v) => radioItem(`${v}%`, Number(f.volume) === v, () => set('volume', v))) },
     { label: 'Play them', submenu: [
@@ -1692,14 +2156,14 @@ function fxMenu() {
       radioItem('Only while the overlay is showing', f.when === 'overlay', () => set('when', 'overlay')),
     ] },
     { type: 'separator' },
-    { label: '🧪 Simulate a race (45 s) – chat, aura and sounds', click: simulateRace },
+    { label: 'Simulate a race (45 s) – chat, aura and sounds', click: simulateRace },
     { label: 'Test a sound', submenu: [
-      ['💥 Small tap (1x)', 'incident', { amount: 1 }], ['💥 Crash (2x)', 'incident', { amount: 2 }], ['💥 Big crash (4x)', 'incident', { amount: 4 }],
-      ['⬆️ Overtake', 'overtake', { gained: 1, pos: 5 }], ['👀 Car alongside', 'alongside', { side: 'left' }], ['🏳️ Last lap (white flag)', 'whiteFlag'],
-      ['🔥 Clean streak', 'cleanStreak', { laps: 5 }], ['🎉 Lap milestone', 'milestone', { lap: 20 }], ['✅ Clean lap', 'cleanLap'],
-      ['⬇️ Lost a place', 'lostPosition', { lost: 1, pos: 6 }], ['🟡 Caution', 'caution'], ['🟢 Green flag', 'green'],
-      ['🛞 Pit in (elevator music)', 'pitIn'], ['🛞 Pit out', 'pitOut'], ['🟣 Personal best', 'bestLap', { time: 30.512 }],
-      ['🚦 Race start', 'raceStart'], ['🏁 Win', 'checkered', { pos: 1 }],
+      ['Small tap (1x)', 'incident', { amount: 1 }], ['Crash (2x)', 'incident', { amount: 2 }], ['Big crash (4x)', 'incident', { amount: 4 }],
+      ['Overtake', 'overtake', { gained: 1, pos: 5 }], ['Car alongside', 'alongside', { side: 'left' }], ['Last lap (white flag)', 'whiteFlag'],
+      ['Clean streak', 'cleanStreak', { laps: 5 }], ['Lap milestone', 'milestone', { lap: 20 }], ['Clean lap', 'cleanLap'],
+      ['Lost a place', 'lostPosition', { lost: 1, pos: 6 }], ['Caution', 'caution'], ['Green flag', 'green'],
+      ['Pit in (elevator music)', 'pitIn'], ['Pit out', 'pitOut'], ['Personal best', 'bestLap', { time: 30.512 }],
+      ['Race start', 'raceStart'], ['Win', 'checkered', { pos: 1 }],
     ].map(([label, type, extra]) => ({ label, click: () => raceEvent({ type, ...(extra || {}) }) })) },
   ];
 }
@@ -1722,10 +2186,12 @@ function arrangeWindows(mode, quiet = false) {
   const d = screen.getAllDisplays().find((x) => x.id === cfg.arrange?.display) || screen.getPrimaryDisplay();
   const wa = d.workArea, m = 12, ar = 9 / 16;
   const specs = cfg.windows.filter((s) => s.enabled);
-  const tiles = specs.filter((s) => s.type !== 'aura');
-  const auras = specs.filter((s) => s.type === 'aura');
+  const SMALL = ['aura', 'music'];
+  const tiles = specs.filter((s) => !SMALL.includes(s.type));
+  const auras = specs.filter((s) => SMALL.includes(s.type));
   const n = tiles.length;
-  const top = auras.length ? 150 + m : 0; // aura meters sit at the top centre
+  const smallSize = (s) => (s.type === 'music' ? musicSize(s) : { width: 340, height: 150 });
+  const top = auras.length ? Math.max(...auras.map((s) => smallSize(s).height)) + m : 0; // aura meters + now playing sit at the top centre
   const out = {};
   if (n && mode === 'sides') {
     const perSide = Math.ceil(n / 2), rows = Math.min(3, perSide);
@@ -1754,9 +2220,9 @@ function arrangeWindows(mode, quiet = false) {
     const y0 = wa.y + top + Math.floor((avail - (best.rows * h + (best.rows - 1) * m)) / 2);
     tiles.forEach((s, i) => { out[s.id] = { x: x0 + (i % best.cols) * (w + m), y: y0 + Math.floor(i / best.cols) * (h + m), width: w, height: h }; });
   }
-  auras.forEach((s, i) => {
-    out[s.id] = { x: Math.round(wa.x + wa.width / 2 - 170 + (i - (auras.length - 1) / 2) * 352), y: wa.y + m, width: 340, height: 150 };
-  });
+  const rowW = auras.reduce((sum, s) => sum + smallSize(s).width, 0) + m * Math.max(0, auras.length - 1);
+  let ax = Math.round(wa.x + (wa.width - rowW) / 2);
+  auras.forEach((s) => { const sz = smallSize(s); out[s.id] = { x: ax, y: wa.y + m, ...sz }; ax += sz.width + m; });
   cfg.bounds = cfg.bounds || {};
   for (const [id, b] of Object.entries(out)) { cfg.bounds[id] = b; wins.get(id)?.win.setBounds(b); }
   saveSoon();
@@ -1788,7 +2254,7 @@ function gameplayMenu(spec) {
     ...SIM_KEYS.map((k) => radioItem(sourceLabel(k), spec.play === k, () => setPlay(k))),
     { type: 'separator' },
     radioItem(sourceLabel('folder'), spec.play === 'folder', () => setPlay('folder')),
-    radioItem('🔀 Shuffle – random between selected', spec.play === 'shuffle', () => setPlay('shuffle')),
+    radioItem('Shuffle – random between selected', spec.play === 'shuffle', () => setPlay('shuffle')),
     { label: 'Shuffle between', submenu: [...YT_KEYS, ...SIM_KEYS, 'folder'].map((key) => ({
       label: SOURCES[key].label, type: 'checkbox', checked: (spec.shuffleFrom || []).includes(key),
       click: () => {
@@ -1825,7 +2291,7 @@ function feedMenu(spec) {
 }
 
 // Menus are plain text: strip every emoji from labels (and the tooltip).
-const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}️‍⃣]/gu;
+const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}⃣]/gu;
 const plain = (s) => String(s).replace(EMOJI, '').replace(/\s{2,}/g, ' ').replace(/^\s*[–-]\s*/, '').trim();
 function noEmoji(items) {
   for (const it of items) {
@@ -1841,6 +2307,8 @@ function noEmoji(items) {
 let trayTimer = null;
 let trayMenu = null;
 function refreshTray() {
+  syncFx();
+  syncMediaReader();
   pushHub();
   if (!tray || trayTimer) return;
   trayTimer = setTimeout(() => { trayTimer = null; try { buildTray(); } catch (e) { logError('tray', e); } }, 0);
@@ -1862,9 +2330,9 @@ function buildTray() {
   const status = (() => {
     if (cfg.showWhen === 'always') return 'Always on';
     if (cfg.showWhen === 'iracing') return iracingRunning ? 'iRacing detected – overlay active' : 'Waiting for iRacing…';
-    if (Date.now() < previewUntil) return '🟡 Caution preview – overlay showing';
+    if (Date.now() < previewUntil) return 'Caution preview – overlay showing';
     if (process.platform === 'win32' && sim.state !== 'connected') return 'Waiting for an iRacing session…';
-    return flagActive() ? '🟡 Caution – overlay showing' : '🟢 Green – hidden until the next caution';
+    return flagActive() ? 'Caution – overlay showing' : 'Green – hidden until the next caution';
   })();
   const full = cfg.windows.length >= MAX_WINDOWS;
   const addGameplay = (play, extra = {}) => () => addWindow(gameplayWin(newId('gp'), { play, ...extra }));
@@ -1885,31 +2353,33 @@ function buildTray() {
     { type: 'separator' },
     { label: `Windows (${cfg.windows.length})`, enabled: false },
     ...cfg.windows.map((spec) => ({
-      label: `${windowLabel(spec).replace(/ · /, '. ')}${spec.enabled ? '' : '  (hidden)'}${spec.muted ? '  🔇' : ''}`,
+      label: `${windowLabel(spec).replace(/ · /, '. ')}${spec.enabled ? '' : '  (hidden)'}${spec.muted ? ' (muted)' : ''}`,
       submenu: spec.type === 'feed' ? feedMenu(spec) : spec.type === 'gameplay' ? gameplayMenu(spec) : simpleMenu(spec),
     })),
-    { label: '➕ Add window', enabled: !full, submenu: [
+    { label: 'Add window', enabled: !full, submenu: [
       { label: 'Gameplay', enabled: false },
       ...YT_KEYS.map((k) => ({ label: SOURCES[k].label, click: addGameplay(k) })),
       { label: 'Generated sim', submenu: SIM_KEYS.map((k) => ({ label: SOURCES[k].label, click: addGameplay(k) })) },
-      { label: '🔀 Shuffle – videos', click: addGameplay('shuffle', { shuffleFrom: [...YT_KEYS], switchEvery: 600 }) },
-      { label: '🔀 Shuffle – sims', click: addGameplay('shuffle', { shuffleFrom: [...SIM_KEYS], switchEvery: 300 }) },
-      { label: '🔀 Shuffle – everything', click: addGameplay('shuffle', { switchEvery: 600 }) },
+      { label: 'Shuffle – videos', click: addGameplay('shuffle', { shuffleFrom: [...YT_KEYS], switchEvery: 600 }) },
+      { label: 'Shuffle – sims', click: addGameplay('shuffle', { shuffleFrom: [...SIM_KEYS], switchEvery: 300 }) },
+      { label: 'Shuffle – everything', click: addGameplay('shuffle', { switchEvery: 600 }) },
       { label: SOURCES.folder.label, click: addGameplay('folder') },
       { type: 'separator' },
       { label: 'Feed', enabled: false },
       ...Object.entries(PLATFORMS).map(([key, p]) => ({ label: p.label, click: () => addWindow(feedWin(newId('feed'), { platform: key })) })),
       { type: 'separator' },
       { label: 'Reacts to your race', enabled: false },
-      { label: '💬 Live chat', click: () => addWindow(chatWin(newId('chat'))) },
-      { label: '✨ Aura meter', click: () => addWindow(auraWin(newId('aura'))) },
+      { label: 'Live chat', click: () => addWindow(chatWin(newId('chat'))) },
+      { label: 'Aura meter', click: () => addWindow(auraWin(newId('aura'))) },
+      { label: 'Now playing (music)', click: () => addWindow(musicWin(newId('music'))) },
     ] },
     { type: 'separator' },
     { label: 'Edit layout / log in', type: 'checkbox', checked: editMode, accelerator: hk.editMode, click: () => setEditMode(!editMode) },
-    { label: '🎮 Controls – keyboard shortcuts & wheel buttons', submenu: controlsMenu() },
-    { label: '🔊 Event sounds', submenu: fxMenu() },
-    { label: '🧩 Auto-arrange windows', submenu: arrangeMenu() },
-    { label: '⚡ Performance mode (lower quality, saves GPU)', type: 'checkbox', checked: !!cfg.performance, click: () => setPerformance(!cfg.performance) },
+    { label: 'Controls – keyboard shortcuts & wheel buttons', submenu: controlsMenu() },
+    { label: 'Event sounds', submenu: fxMenu() },
+    { label: 'Auto-arrange windows', submenu: arrangeMenu() },
+    { label: 'Performance mode (lower quality, saves GPU)', type: 'checkbox', checked: !!cfg.performance, click: () => setPerformance(!cfg.performance) },
+    { label: 'Panic – hide and mute everything', type: 'checkbox', checked: panic, accelerator: hk.panic, click: togglePanic },
     { label: 'Hide overlay', type: 'checkbox', checked: hidden, accelerator: hk.hide, click: () => { hidden = !hidden; updateVisibility(); refreshTray(); } },
     { label: 'Mute everything', type: 'checkbox', checked: cfg.allMuted, accelerator: hk.muteAll, click: toggleAllMute },
     { label: 'Show overlay', submenu: [
@@ -1946,8 +2416,8 @@ function buildTray() {
     ] },
     { label: 'Opacity', submenu: [1, 0.9, 0.75, 0.5].map((v) => radioItem(`${Math.round(v * 100)}%`, Math.abs(cfg.opacity - v) < 0.01, () => setOpacity(v))) },
     { type: 'separator' },
-    { label: '🏁 Launch with iRacing (sleeps in the tray until the sim starts)', type: 'checkbox', checked: !!cfg.launchWithIRacing, click: () => setLaunchWithIRacing(!cfg.launchWithIRacing) },
-    { label: '📺 OBS / streaming', submenu: [
+    { label: 'Launch with iRacing (sleeps in the tray until the sim starts)', type: 'checkbox', checked: !!cfg.launchWithIRacing, click: () => setLaunchWithIRacing(!cfg.launchWithIRacing) },
+    { label: 'OBS / streaming', submenu: [
       { label: 'OBS mode (windows can be added with Window Capture)', type: 'checkbox', checked: !!cfg.obsMode, click: () => setObsMode(!cfg.obsMode) },
       { label: 'Open OBS browser-source links…', click: () => shell.openExternal(`http://127.0.0.1:${serverPort}/obs`) },
     ] },
@@ -1964,7 +2434,9 @@ function buildTray() {
 }
 
 function createTray() {
-  tray = new Tray(appIcon().resize({ width: 16, height: 16 }));
+  // Small hand-drawn tray icon (tray.png + tray@2x.png for sharp screens); falls back to the app icon.
+  const small = nativeImage.createFromPath(path.join(__dirname, 'build', 'tray.png'));
+  tray = new Tray(small.isEmpty() ? appIcon().resize({ width: 16, height: 16 }) : small);
   tray.on('click', () => tray.popUpContextMenu());
   tray.on('double-click', () => openHub());
   refreshTray();
@@ -1985,6 +2457,10 @@ const ACTIONS = {
   nextPreset: { label: 'Next preset', run: nextPreset },
   editMode: { label: 'Edit layout / lock', run: () => setEditMode(!editMode) },
   openHub: { label: 'Open the iBrainrot Hub (settings)', run: () => openHub() },
+  panic: { label: 'Panic – hide everything and mute (again to bring it back)', run: togglePanic },
+  musicToggle: { label: 'Music: play / pause', run: () => mediaCommand('toggle') },
+  musicNext: { label: 'Music: next song', run: () => mediaCommand('next') },
+  musicPrev: { label: 'Music: previous song', run: () => mediaCommand('prev') },
 };
 
 function runAction(action, via) {
@@ -2013,15 +2489,30 @@ ipcMain.on('pad-action', (_e, action) => {
   lastPad[action] = Date.now();
   runAction(action, 'wheel button');
 });
-function syncPadBindings() {
-  const json = JSON.stringify(cfg.buttons || {});
-  for (const w of wins.values()) w.win.webContents.executeJavaScript(`window.setPadBindings && setPadBindings(${json})`).catch(() => {});
-  bindWin?.webContents.executeJavaScript(`window.setPadBindings && setPadBindings(${json})`).catch(() => {});
+// Wheel / button-box buttons are read by one small hidden page (ui/pad.html), which only exists while at
+// least one action has a button bound. Pass one page to update just that page.
+let padWin = null;
+function syncPadBindings(only) {
+  const buttons = cfg.buttons || {};
+  const bound = Object.values(buttons).some(Boolean);
+  if (bound && !padWin && app.isReady()) {
+    padWin = new BrowserWindow({ show: false, width: 200, height: 100, skipTaskbar: true, focusable: false,
+      webPreferences: { spellcheck: false, backgroundThrottling: false, contextIsolation: true, sandbox: true, preload: path.join(UI, 'frame-preload.js') } });
+    padWin.loadFile(path.join(UI, 'pad.html'));
+    padWin.webContents.on('did-finish-load', () => syncPadBindings(padWin.webContents));
+    padWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
+    return;
+  }
+  if (!bound && padWin) { const p = padWin; padWin = null; p.destroy(); }
+  const code = `window.setPadBindings && setPadBindings(${JSON.stringify(buttons)})`;
+  const send = (wc) => { if (wc && !wc.isDestroyed()) wc.executeJavaScript(code).catch(() => {}); };
+  if (only) return send(only);
+  send(padWin?.webContents);
 }
 
-// Feed windows' own "⏭ Next" button (edit mode).
+// Feed windows' own "Next" button (edit mode).
 ipcMain.on('frame-next', (e) => {
-  const w = [...wins.values()].find((x) => x.win.webContents === e.sender);
+  const w = [...wins.values()].find((x) => x.bar?.webContents === e.sender);
   if (w) nextClip(w, 'button');
 });
 
@@ -2035,14 +2526,14 @@ function openBindWindow(action) {
   bindAction = action;
   if (bindWin && !bindWin.isDestroyed()) { bindWin.webContents.reload(); bindWin.show(); bindWin.focus(); return; }
   bindWin = new BrowserWindow({
-    width: 460, height: 330, resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true,
+    width: 480, height: 390, useContentSize: true, resizable: false, minimizable: false, maximizable: false, alwaysOnTop: true,
     title: 'Set control', backgroundColor: '#15151d', autoHideMenuBar: true, show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(UI, 'bind-preload.js') },
+    webPreferences: { spellcheck: false, contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: path.join(UI, 'bind-preload.js') },
   });
   bindWin.setAlwaysOnTop(true, 'screen-saver');
   bindWin.loadFile(path.join(UI, 'bind.html'));
   bindWin.once('ready-to-show', () => { bindWin.show(); bindWin.focus(); });
-  bindWin.webContents.on('did-finish-load', () => { syncPadBindings(); themeApp(bindWin.webContents); });
+  bindWin.webContents.on('did-finish-load', () => themeApp(bindWin.webContents));
   bindWin.on('closed', () => { bindWin = null; registerHotkeys(true); });
   globalShortcut.unregisterAll(); // so pressing an existing shortcut can be captured
 }
@@ -2083,7 +2574,7 @@ ipcMain.on('bind-close', () => bindWin?.close());
 function controlsMenu() {
   return Object.entries(ACTIONS).map(([action, a]) => {
     const key = prettyKey(cfg.hotkeys?.[action]);
-    const pad = cfg.buttons?.[action] ? `🎮 button ${cfg.buttons[action].index + 1}` : '';
+    const pad = cfg.buttons?.[action] ? `button ${cfg.buttons[action].index + 1}` : '';
     const now = [key, pad].filter(Boolean).join('  ·  ') || 'not set';
     return { label: `${a.label}:   ${now}  — change…`, click: () => openBindWindow(action) };
   });
@@ -2095,9 +2586,13 @@ function controlsMenu() {
 // ---------------------------------------------------------------------------------------------
 // Themes
 // ---------------------------------------------------------------------------------------------
-const themeApp = (wc) => wc?.executeJavaScript(`window.applyBrTheme && applyBrTheme('app', ${JSON.stringify(cfg.theme?.app || 'brainrot')})`).catch(() => {});
-const themeFrame = (w) => themeApp(w.win.webContents);
+const themeApp = (wc) => wc?.executeJavaScript(`window.applyBrTheme && applyBrTheme('app', ${JSON.stringify(cfg.theme?.app || 'brainrot')});
+  window.applyBrStyle && applyBrStyle(${JSON.stringify(cfg.theme?.style || 'paint')});
+  window.applyBrFont && applyBrFont(${JSON.stringify(paintFontStack())})`).catch(() => {});
+const themeFrame = (w) => { if (w.bar) themeApp(w.bar.webContents); };
 function themeView(w) {
+  if (w.type === 'music') return themeApp(w.view.webContents);
+  if (w.type === 'chat' || w.type === 'aura') w.view.webContents.executeJavaScript(`window.applyBrFont && applyBrFont(${JSON.stringify(paintFontStack())})`).catch(() => {});
   if (w.type === 'chat') w.view.webContents.executeJavaScript(`window.setChatTheme && setChatTheme(${JSON.stringify(cfg.theme?.chat || 'dark')})`).catch(() => {});
   if (w.type === 'aura') w.view.webContents.executeJavaScript(`window.setAuraTheme && setAuraTheme(${JSON.stringify(cfg.theme?.aura || 'glow')})`).catch(() => {});
 }
@@ -2105,7 +2600,7 @@ function applyThemes() {
   for (const w of wins.values()) { themeFrame(w); themeView(w); }
   if (hubWin && !hubWin.isDestroyed()) themeApp(hubWin.webContents);
   if (bindWin && !bindWin.isDestroyed()) themeApp(bindWin.webContents);
-  broadcast({ kind: 'theme', chat: cfg.theme?.chat, aura: cfg.theme?.aura });
+  broadcast({ kind: 'theme', chat: cfg.theme?.chat, aura: cfg.theme?.aura, font: paintFontStack(), style: cfg.theme?.style || 'paint', app: cfg.theme?.app || 'brainrot' });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2116,13 +2611,14 @@ function openHub() {
   if (hubWin && !hubWin.isDestroyed()) { hubWin.show(); hubWin.focus(); return; }
   hubWin = new BrowserWindow({
     width: 1120, height: 780, minWidth: 880, minHeight: 600, title: 'iBrainrot', show: false,
-    backgroundColor: '#121218', autoHideMenuBar: true, icon: appIcon(),
-    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(UI, 'settings-preload.js') },
+    backgroundColor: cfg.theme?.style === 'serious' ? '#121218' : '#808080', autoHideMenuBar: true, icon: appIcon(),
+    webPreferences: { spellcheck: false, contextIsolation: true, sandbox: true, preload: path.join(UI, 'settings-preload.js') },
   });
-  hubWin.loadFile(path.join(UI, 'settings.html'));
-  hubWin.once('ready-to-show', () => { hubWin.show(); hubWin.focus(); });
-  hubWin.webContents.on('did-finish-load', () => themeApp(hubWin.webContents));
-  hubWin.on('close', (e) => { if (!quitting) { e.preventDefault(); hubWin.hide(); } }); // closing just hides it
+  const win = hubWin;
+  win.loadFile(path.join(UI, 'settings.html'));
+  win.once('ready-to-show', () => { win.show(); win.focus(); });
+  win.webContents.on('did-finish-load', () => themeApp(win.webContents));
+  win.on('closed', () => { if (hubWin === win) hubWin = null; }); // closing frees it completely; reopening takes a moment
 }
 
 function hubState() {
@@ -2130,7 +2626,8 @@ function hubState() {
   return {
     cfg,
     runtime: {
-      platform: process.platform, version: app.getVersion(), editMode, hidden, iracingRunning,
+      platform: process.platform, version: app.getVersion(), editMode, hidden, panic, iracingRunning,
+      media: media.none ? { none: true, fake: !!mediaFake } : { title: media.title, artist: media.artist, playing: media.playing, app: media.app, fake: !!media.fake },
       sim: sim.state, flagActive: needsFlags() && flagActive(), preview: Date.now() < previewUntil,
       aura: aura.total, serverPort, sleeping: sleeping(), loggedIn: { ...loggedIn }, storyHost: storyHost?.id || null,
       windows: cfg.windows.map((s) => {
@@ -2141,6 +2638,7 @@ function hubState() {
     lists: {
       SOURCES, YT_KEYS, SIM_KEYS, PLATFORMS, CHAT_SIZES, SWITCH_CHOICES, SHOW_MODES, MAX_WINDOWS, CUSTOM_SLOTS,
       RADIO: Object.fromEntries(Object.entries(RADIO_STATIONS).map(([k, v]) => [k, v.label])),
+      PAINT_FONTS,
       PRESETS: allPresets().map((p) => ({ id: p.id, label: p.label, custom: CUSTOM_SLOTS.includes(p.id) })),
       ACTIONS: Object.fromEntries(Object.entries(ACTIONS).map(([k, a]) => [k, a.label])),
       displays: displays.map((d, i) => ({ id: d.id, label: `Screen ${i + 1}${d.id === primary.id ? ' (main)' : ''} – ${d.size.width}×${d.size.height}` })),
@@ -2164,6 +2662,7 @@ function applySetting(pathStr, value) {
     case 'cautionHideAt': cfg.cautionHideAt = value; saveSoon(); onFlagsChanged(); break;
     case 'opacity': setOpacity(Number(value)); break;
     case 'performance': if (!!value !== !!cfg.performance) setPerformance(!!value); break;
+    case 'freeHidden': cfg.freeHidden = Number(value) || 0; saveSoon(); break;
     case 'allMuted': if (!!value !== !!cfg.allMuted) toggleAllMute(); break;
     case 'startWithWindows': setStartWithWindows(!!value); break;
     case 'launchWithIRacing': setLaunchWithIRacing(!!value); break;
@@ -2171,6 +2670,7 @@ function applySetting(pathStr, value) {
     case 'fx': cfg.fx = { ...cfg.fx, [b]: value }; changed(); syncFlagReader(); updateVisibility(); break;
     case 'story': cfg.story = { ...cfg.story, [b]: value }; changed(); if (b === 'source') loadStories(true); updateVisibility(); break;
     case 'radio': cfg.radio = { ...cfg.radio, [b]: value }; changed(); applyRadio(b === 'station'); break;
+    case 'media': cfg.media = { ...cfg.media, [b]: value }; saveSoon(); syncMediaReader(b === 'source'); break;
     case 'theme': cfg.theme = { ...cfg.theme, [b]: value }; saveSoon(); applyThemes(); break;
     case 'arrange': cfg.arrange = { ...cfg.arrange, [b]: value }; saveSoon(); break;
     case 'feedPlaysPerVideo': case 'feedMaxSecondsPerVideo': cfg[a] = Number(value); saveSoon(); break;
@@ -2197,6 +2697,13 @@ function setWindowProp(id, key, value) {
     case 'advanceAfter': spec.advanceAfter = value === 'end' ? 'end' : Number(value); if (w) w.adv.since = Date.now(); changed(); break;
     case 'zoom': spec.zoom = Number(value); if (w) w.view.webContents.setZoomFactor(spec.zoom); changed(); break;
     case 'viewers': setChatSize(id, Number(value)); break;
+    case 'layout': case 'art': case 'progress': case 'controls': case 'visualizer': case 'spin': case 'idle': {
+      spec[key] = typeof MUSIC_DEFAULTS[key] === 'boolean' ? !!value : value; changed();
+      if (key === 'layout' && w) { const b = w.win.getBounds(), sz = musicSize(spec); w.win.setBounds({ ...b, ...sz }); saveBounds(w); }
+      if (w) pushMusicWindow(w);
+      broadcast({ kind: 'musicOptions', id, opts: musicOpts(spec) });
+      break;
+    }
     case 'storyHere': if (value) { cfg.story.enabled = true; cfg.story.windowId = id; } else cfg.story.enabled = false; changed(); updateVisibility(); break;
     default: return { ok: false, message: `Unknown window setting ${key}` };
   }
@@ -2219,7 +2726,7 @@ function hubAction(action, arg) {
     saveCustom: () => saveCustom(arg),
     addWindow: () => {
       const make = { gameplay: () => gameplayWin(newId('gp'), arg.opts || {}), feed: () => feedWin(newId('feed'), arg.opts || {}),
-        chat: () => chatWin(newId('chat'), arg.opts || {}), aura: () => auraWin(newId('aura')) }[arg?.type];
+        chat: () => chatWin(newId('chat'), arg.opts || {}), aura: () => auraWin(newId('aura')), music: () => musicWin(newId('music')) }[arg?.type];
       if (make) addWindow(make());
     },
     removeWindow: () => removeWindow(arg),
@@ -2233,6 +2740,10 @@ function hubAction(action, arg) {
     muteAll: () => toggleAllMute(),
     simulate: () => simulateRace(),
     testEvent: () => raceEvent(arg),
+    testSpotter: () => spotCall(arg),
+    mediaCmd: () => mediaCommand(arg),
+    testMusic: () => (mediaFake ? stopFakeMedia() : startFakeMedia()),
+    panic: () => togglePanic(),
     previewCaution: () => previewCaution(20),
     bind: () => openBindWindow(arg),
     resetAura: () => { aura.total = 0; pushAuraAll({ reset: true }); refreshTray(); },
@@ -2266,10 +2777,10 @@ if (!app.requestSingleInstanceLock()) {
     await startServer();
     await refreshLoginState();
 
-    makeStoryView();
     syncWindows();
     applyRadio(true);
-    makeFxWindow();
+    syncFx();
+    syncPadBindings();
     applySleep();
     setInterval(() => broadcast({ kind: 'ping' }), 20000); // keeps OBS event streams alive
     saveSoon(); // writes migrated settings in the new format
@@ -2278,7 +2789,12 @@ if (!app.requestSingleInstanceLock()) {
     registerHotkeys();
     startAutoAdvance();
     startSwitchTimers();
+    setInterval(freeHiddenWindows, 20000);
     watchLogin();
+    // Instagram embeds a hidden facebook.com login-sync frame that runs in its own process (~100 MB);
+    // the feed doesn't need it, so that one frame is skipped.
+    feedSession().webRequest.onBeforeRequest({ urls: ['*://*.facebook.com/instagram/login_sync/*'] },
+      (d, cb) => cb({ cancel: d.resourceType === 'subFrame' }));
     if (process.argv.includes('--feed-debug')) {
       // Every 10 s: log what each window shows and save snapshots next to settings.json.
       setInterval(async () => {
@@ -2294,6 +2810,7 @@ if (!app.requestSingleInstanceLock()) {
     setInterval(pollIRacing, 3000);
     syncFlagReader();
     if (process.argv.includes('--simulate-race')) setTimeout(simulateRace, 3000);
+    if (process.argv.includes('--simulate-music')) setTimeout(startFakeMedia, 2000);
     if (process.argv.includes('--simulate-flags')) {
       // Developer aid: a fake race – green, caution at 6 s, one to go at 14 s, green at 20 s, caution again at 28 s.
       const seq = [[0, 0x4], [6, 0xC000], [14, 0x4200], [20, 0x4], [28, 0xC000], [36, 0x4]];
@@ -2317,7 +2834,7 @@ if (!app.requestSingleInstanceLock()) {
     if (ok && firstRun) notify('iBrainrot is running', `Position the windows, then press ${cfg.hotkeys.editMode} to lock.`);
   });
 
-  app.on('before-quit', () => { quitting = true; stopFlagReader(); feedSession().cookies.flushStore(); });
+  app.on('before-quit', () => { quitting = true; stopFlagReader(); stopMediaReader(); feedSession().cookies.flushStore(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', () => {}); // keep running in the tray
 }

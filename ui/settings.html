@@ -5,95 +5,143 @@
 <title>iBrainrot</title>
 <script src="themes.js"></script>
 <style>
-  :root { color-scheme: dark; }
+  /* iBrainrot Hub – "Serious" look: a plain, modern settings window. Colours come from the app theme (--t-*).
+     The "Meme" look (paint.css) restyles the same elements. */
+  :root { color-scheme: dark;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+    --acc: var(--t-accent, #e5362b); --acc2: var(--t-accent2, #ff8a5c);
+    --line: var(--t-border, #2e2e3d); --p1: var(--t-panel, #1b1b24); --p2: var(--t-panel2, #24242f);
+    --mut: var(--t-muted, #9a9ab0); --txt: var(--t-text, #eee); --r: 10px; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--t-bg, #121218); color: var(--t-text, #eee); font: 14px/1.4 var(--t-font, system-ui, "Segoe UI", sans-serif); }
+  html, body { margin: 0; height: 100%; background: var(--t-bg, #121218); color: var(--txt); font: 14px/1.45 var(--t-font, var(--ui)); }
   body { display: flex; overflow: hidden; }
-  a { color: var(--t-accent2); }
-  /* sidebar */
-  #nav { width: 220px; flex: none; background: var(--t-panel); border-right: 1px solid var(--t-border); display: flex; flex-direction: column; padding: 16px 10px; gap: 2px; }
-  #brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; }
-  #brand .logo { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, var(--t-accent), var(--t-accent2)); display: grid; place-items: center; font-weight: 900; color: #fff; }
-  #brand b { display: block; font-size: 15px; } #brand small { color: var(--t-muted); }
-  #nav button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: 8px; color: var(--t-muted); font-weight: 600; }
-  #nav button:hover { background: var(--t-panel2); color: var(--t-text); }
-  #nav button.on { background: var(--t-panel2); color: var(--t-text); box-shadow: inset 3px 0 0 var(--t-accent); }
+  ::selection { background: var(--acc); color: #fff; }
+  a { color: var(--acc2); }
+  .mono, .val, code, td code { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+  /* ---- sidebar ---- */
+  #nav { width: 220px; flex: none; background: var(--p1); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding-bottom: 6px; counter-reset: tab; }
+  #flag { display: none; }
+  #brand { order: 1; display: flex; align-items: center; gap: 11px; padding: 18px 16px 14px; }
+  #brand .logo { width: 38px; height: 38px; border-radius: 10px; background: var(--acc); color: #fff; display: grid; place-items: center; font: 700 16px var(--ui); flex: none; }
+  #brand b { display: block; font: 600 17px var(--ui); line-height: 1.1; }
+  #brand small { display: block; margin-top: 2px; font-size: 12px; color: var(--mut); }
+  #search { order: 2; padding: 0 12px 10px; }
+  #q { width: 100%; background: var(--p2); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 13px var(--ui); outline: none; }
+  #q:focus { border-color: var(--acc); }
+  #nav > button, #nav .grow, #nav .ver { order: 3; }
+  #nav button { all: unset; order: 3; cursor: pointer; counter-increment: tab; display: flex; align-items: center; gap: 10px; margin: 1px 8px; padding: 8px 12px;
+    border-radius: 8px; color: var(--mut); font: 500 14px var(--ui); }
+  #nav button::before { content: none; }
+  #nav button:hover { color: var(--txt); background: var(--p2); }
+  #nav button.on { color: var(--txt); background: color-mix(in srgb, var(--acc) 22%, transparent); }
   #nav .grow { flex: 1; }
-  #nav .ver { color: var(--t-muted); font-size: 12px; padding: 8px 12px; }
-  /* main */
+  #nav .ver { padding: 10px 20px; font-size: 12px; color: var(--mut); }
+
+  /* ---- top bar ---- */
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  #top { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-bottom: 1px solid var(--t-border); background: var(--t-panel); flex-wrap: wrap; }
-  .pill { padding: 5px 12px; border-radius: 999px; background: var(--t-panel2); border: 1px solid var(--t-border); font-weight: 600; white-space: nowrap; }
-  .pill.live { border-color: var(--t-accent); }
+  #top { display: flex; align-items: center; gap: 8px; padding: 10px 20px; background: var(--p1); border-bottom: 1px solid var(--line); flex-wrap: wrap; min-height: 56px; }
+  .cell { display: flex; flex-direction: column; justify-content: center; padding: 4px 12px; border-radius: 8px; background: var(--p2); min-height: 38px; }
+  .cell small { font-size: 11px; color: var(--mut); }
+  .cell b, .cell b.mono { font: 600 13.5px var(--ui); white-space: nowrap; }
+  .cell.st b { display: flex; align-items: center; gap: 7px; }
+  .cell.st b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mut); flex: none; }
+  .cell.st.live b::before { background: #2ecc71; }
   #top .spacer { flex: 1; }
-  #page { flex: 1; overflow-y: auto; padding: 22px; }
-  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 24px 0 10px; color: var(--t-muted); text-transform: uppercase; letter-spacing: .06em; }
-  p.lead { color: var(--t-muted); margin: 0 0 16px; }
-  .card { background: var(--t-panel); border: 1px solid var(--t-border); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .grid.small { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--t-border); }
+  #top .acts { display: flex; align-items: center; gap: 6px; }
+
+  /* ---- page ---- */
+  #page { flex: 1; overflow-y: auto; padding: 26px 32px 44px; counter-reset: sec; }
+  h1 { margin: 0 0 4px; font: 600 24px var(--ui); }
+  p.lead { color: var(--mut); margin: 0 0 20px; max-width: 760px; }
+  h2 { counter-increment: sec; margin: 26px 0 10px; font: 600 15px var(--ui); color: var(--txt); }
+  .card { background: var(--p1); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 18px; margin-bottom: 12px; }
+  .card > h2:first-child { margin-top: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .grid.small { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; }
   .row > span { min-width: 0; }
-  .row small { display: block; color: var(--t-muted); font-size: 12px; }
-  select, input[type=text] { background: var(--t-panel2); color: var(--t-text); border: 1px solid var(--t-border); border-radius: 8px; padding: 6px 8px; font: inherit; max-width: 320px; }
-  input[type=range] { width: 200px; accent-color: var(--t-accent); }
-  .val { min-width: 48px; text-align: right; color: var(--t-muted); font-variant-numeric: tabular-nums; }
-  .rng { display: flex; align-items: center; gap: 10px; }
-  /* switch */
-  .tog input { display: none; }
-  .tog i { width: 42px; height: 24px; border-radius: 99px; background: var(--t-panel2); border: 1px solid var(--t-border); position: relative; flex: none; cursor: pointer; transition: .15s; }
-  .tog i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--t-muted); transition: .15s; }
-  .tog input:checked + i { background: var(--t-accent); border-color: transparent; }
-  .tog input:checked + i::after { left: 20px; background: #fff; }
-  .tog { cursor: pointer; }
-  button.b { cursor: pointer; border: 1px solid var(--t-border); background: var(--t-panel2); color: var(--t-text); border-radius: 8px; padding: 7px 12px; font: inherit; font-weight: 600; }
-  button.b:hover { border-color: var(--t-accent); }
-  button.b.primary { background: var(--t-accent); border-color: transparent; color: #fff; }
+  .row small { display: block; color: var(--mut); font-size: 12.5px; margin-top: 2px; }
+  select, input[type=text] { background: var(--p2); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 13px var(--ui); max-width: 340px; }
+  select:focus { outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent); }
+
+  /* slider */
+  .rng { display: flex; align-items: center; gap: 12px; }
+  input[type=range] { width: 210px; accent-color: var(--acc); }
+  .val { min-width: 52px; text-align: right; color: var(--txt); font-size: 13px; }
+
+  /* on/off switch */
+  .seg { position: relative; display: inline-block; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--p2); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
+  .seg input { display: none; }
+  .seg b { display: none; }
+  .seg::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--mut); transition: transform .15s, background .15s; }
+  .seg:has(input:checked) { background: var(--acc); border-color: var(--acc); }
+  .seg:has(input:checked)::after { transform: translateX(18px); background: #fff; }
+
+  /* buttons */
+  button.b { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--p2); color: var(--txt); padding: 7px 14px; font: 500 13px var(--ui); transition: background .12s, border-color .12s; }
+  button.b:hover { border-color: color-mix(in srgb, var(--acc) 60%, var(--line)); }
+  button.b:disabled { opacity: .4; cursor: default; }
+  button.b.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  button.b.primary:hover { background: var(--acc2); border-color: var(--acc2); }
   button.b.ghost { background: transparent; }
-  button.b.danger:hover { border-color: #ff5d5d; color: #ff8080; }
-  button.b.on { border-color: var(--t-accent); box-shadow: inset 0 0 0 1px var(--t-accent); }
-  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
-  .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--t-panel2); border: 1px solid var(--t-border); color: var(--t-muted); text-transform: uppercase; letter-spacing: .05em; }
-  .tag.ok { color: #6fe39b; border-color: #2c6e48; } .tag.off { color: var(--t-muted); }
+  button.b.danger:hover { background: #b3261e; border-color: #b3261e; color: #fff; }
+  button.b.on { background: color-mix(in srgb, var(--acc) 30%, var(--p2)); border-color: var(--acc); }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--p2); color: var(--mut); }
+  .tag.ok { color: #0b3; background: color-mix(in srgb, #2ecc71 18%, transparent); } .tag.off { color: var(--mut); }
+
   /* presets */
-  .preset { cursor: pointer; text-align: left; border: 1px solid var(--t-border); background: var(--t-panel); border-radius: 12px; padding: 12px 14px; color: var(--t-text); font: inherit; }
-  .preset:hover { border-color: var(--t-accent); }
-  .preset.on { border-color: var(--t-accent); box-shadow: 0 0 0 1px var(--t-accent) inset; }
-  .preset b { display: block; } .preset small { color: var(--t-muted); }
+  .preset { position: relative; cursor: pointer; text-align: left; border: 1px solid var(--line); border-radius: var(--r); background: var(--p1);
+    padding: 12px 14px; color: var(--txt); font: inherit; min-height: 72px; transition: border-color .12s; }
+  .preset:hover { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
+  .preset.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .preset .pn { position: absolute; top: 10px; right: 12px; font-size: 11px; color: var(--mut); }
+  .preset b { display: block; font: 600 14.5px var(--ui); padding-right: 34px; }
+  .preset small { display: block; margin-top: 3px; color: var(--mut); font-size: 12.5px; }
+
   /* window cards */
-  .win h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .win .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-  .win .now { color: var(--t-muted); font-size: 12px; }
-  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; padding: 6px 0; }
-  .checks label { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--t-text); }
-  .checks input { accent-color: var(--t-accent); }
+  .win h3 { margin: 0; font: 600 15px var(--ui); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .win .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; padding: 8px 0; }
+  .checks label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .checks input { accent-color: var(--acc); }
+
   /* themes */
-  .theme { cursor: pointer; border-radius: 12px; border: 2px solid transparent; padding: 0; overflow: hidden; background: none; font: inherit; text-align: left; }
-  .theme.on { border-color: var(--t-accent); }
+  .theme { cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); padding: 0; overflow: hidden; background: none; font: inherit; text-align: left; }
+  .theme:hover { border-color: var(--mut); }
+  .theme.on { outline: 2px solid var(--acc); outline-offset: 1px; }
   .theme .pv { height: 110px; padding: 10px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
-  .theme .nm { padding: 8px 10px; background: var(--t-panel2); color: var(--t-text); font-weight: 700; }
-  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--t-border); } th { color: var(--t-muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
-  code { background: var(--t-panel2); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
-  .note { color: var(--t-muted); font-size: 12.5px; }
+  .theme .nm { padding: 8px 10px; background: var(--p2); color: var(--txt); font: 500 13px var(--ui); }
+
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--mut); font: 500 12px var(--ui); }
+  code { background: var(--p2); padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+  .note { color: var(--mut); font-size: 12.5px; }
+  ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 5px; } ::-webkit-scrollbar-track { background: transparent; }
 </style>
+<link rel="stylesheet" href="paint.css">
 </head>
-<body>
+<body class="hub">
 <nav id="nav">
-  <div id="brand"><div class="logo">iB</div><div><b>iBrainrot</b><small>unofficial · rotting at the apex</small></div></div>
+  <div id="brand"><div class="logo">iB</div><div><b>iBrainrot</b></div></div>
+  <div id="search"><input id="q" type="search" placeholder="Search settings…" autocomplete="off" spellcheck="false"></div>
+  <div id="flag"></div>
   <button data-tab="home">Home</button>
   <button data-tab="windows">Windows</button>
   <button data-tab="sounds">Event sounds</button>
-  <button data-tab="story">Story &amp; Radio</button>
+  <button data-tab="story">Story, Music &amp; Radio</button>
   <button data-tab="race">Race &amp; iRacing</button>
   <button data-tab="controls">Controls</button>
-  <button data-tab="layout">Layout &amp; Performance</button>
+  <button data-tab="layout">Layout</button>
   <button data-tab="themes">Themes</button>
   <button data-tab="streaming">Streaming</button>
   <button data-tab="advanced">Advanced</button>
   <div class="grow"></div>
-  <div class="ver" id="ver"></div>
-</nav>
+  <div class="ver" id="ver"></div></nav>
 <main>
   <div id="top"></div>
   <div id="page"></div>
@@ -108,7 +156,7 @@ const pretty = (a) => (a ? a.replace(/Control/g, 'Ctrl').replace(/\+/g, ' + ') :
 const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
 // ---- control helpers ---------------------------------------------------------------------------
-const tog = (label, attrs, on, hint = '') => `<label class="row tog"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><i></i></label>`;
+const tog = (label, attrs, on, hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><label class="seg"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><b class="off">OFF</b><b class="on">ON</b></label></div>`;
 const sel = (label, attrs, value, opts, hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><select ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
 const rng = (label, attrs, value, min, max, step, unit = '%', hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="rng"><input type="range" ${attrs} min="${min}" max="${max}" step="${step}" value="${value}"><span class="val" data-unit="${unit}">${value}${unit}</span></span></div>`;
 const btn = (text, action, arg, cls = '') => `<button class="b ${cls}" data-do="${action}" ${arg !== undefined ? `data-arg="${J(arg)}"` : ''}>${text}</button>`;
@@ -118,6 +166,7 @@ const W = (id, key, type = '') => `data-win="${esc(id)}" data-key="${key}" ${typ
 // ---- status -----------------------------------------------------------------------------------
 function statusText() {
   const c = S.cfg, r = S.runtime;
+  if (r.panic) return ['Panic mode – everything hidden and muted', ''];
   if (r.sleeping) return ['Sleeping until iRacing starts', ''];
   if (c.showWhen === 'always') return ['Always on', 'live'];
   if (c.showWhen === 'iracing') return r.iracingRunning ? ['iRacing detected – overlay active', 'live'] : ['Waiting for iRacing…', ''];
@@ -127,11 +176,17 @@ function statusText() {
 }
 function renderTop() {
   const [t, cls] = statusText(), r = S.runtime, c = S.cfg;
-  $top.innerHTML = `<span class="pill ${cls}">${esc(t)}</span><span class="pill">Aura ${Number(r.aura).toLocaleString('en')}</span>
-    <span class="pill">${c.windows.length} window${c.windows.length === 1 ? '' : 's'}</span><span class="spacer"></span>
+  const preset = S.lists.PRESETS.find((p) => p.id === c.activePreset);
+  $top.innerHTML = `<div class="cell st ${cls}"><small>Status</small><b>${esc(t)}</b></div>
+    <div class="cell"><small>Aura</small><b class="mono">${Number(r.aura).toLocaleString('en')}</b></div>
+    <div class="cell"><small>Windows</small><b class="mono">${String(c.windows.length).padStart(2, '0')}</b></div>
+    <div class="cell"><small>Sounds</small><b>${c.fx.enabled ? esc(c.fx.level || 'spicy') : 'off'}</b></div>
+    <div class="cell"><small>Preset</small><b>${preset ? esc(preset.label.split(' – ')[0]) : 'custom'}</b></div>
+    <span class="spacer"></span><div class="acts">
     ${btn(r.editMode ? 'Lock layout' : 'Edit layout', 'editMode', !r.editMode, r.editMode ? 'primary' : '')}
-    ${btn(r.hidden ? 'Show overlay' : 'Hide overlay', 'hide', !r.hidden)}
-    ${btn(c.allMuted ? 'Unmute everything' : 'Mute everything', 'muteAll', undefined, c.allMuted ? 'on' : '')}`;
+    ${btn(r.hidden ? 'Show' : 'Hide', 'hide', !r.hidden)}
+    ${btn(c.allMuted ? 'Unmute' : 'Mute all', 'muteAll', undefined, c.allMuted ? 'on' : '')}
+    ${btn(r.panic ? 'End panic' : 'Panic', 'panic', undefined, r.panic ? 'on' : 'danger')}</div>`;
 }
 
 // ---- pages ------------------------------------------------------------------------------------
@@ -142,13 +197,14 @@ P.home = () => {
   const built = L.PRESETS.filter((p) => !p.custom), custom = L.PRESETS.filter((p) => p.custom);
   return `<h1>Home</h1><p class="lead">Pick a preset to set everything up at once, or fine-tune any part on the other pages.</p>
   <div class="card">${sel('Show the overlay', G('showWhen'), c.showWhen, Object.entries(L.SHOW_MODES))}
+    <div class="row"><span>Look<small>Meme mode or grown-up mode. More colours under Themes.</small></span><span class="btns"><button class="b ${(c.theme?.style || 'paint') === 'paint' ? 'on' : ''}" data-theme-kind="style" data-theme-id="paint">Meme</button><button class="b ${c.theme?.style === 'serious' ? 'on' : ''}" data-theme-kind="style" data-theme-id="serious">Serious</button></span></div>
     ${tog('Event sounds', G('fx.enabled'), c.fx.enabled, 'Booms, airhorns and voice lines on race events')}
     ${rng('Overlay opacity', `${G('opacity')} data-type="pct"`, Math.round(num(c.opacity, 1) * 100), 30, 100, 5)}
     <div class="row"><span>Try everything without iRacing<small>A fake 45-second race: chat, aura and sounds react</small></span><span class="btns">${btn('Simulate a race', 'simulate')}${btn('Preview a caution', 'previewCaution')}</span></div></div>
   <h2>Presets</h2>
-  <div class="grid">${built.map((p) => {
+  <div class="grid">${built.map((p, i) => {
     const [name, ...rest] = p.label.split(' – ');
-    return `<button class="preset ${c.activePreset === p.id ? 'on' : ''}" data-do="preset" data-arg="${J(p.id)}"><b>${esc(name)}</b><small>${esc(rest.join(' – '))}</small></button>`;
+    return `<button class="preset ${c.activePreset === p.id ? 'on' : ''}" data-do="preset" data-arg="${J(p.id)}"><span class="pn">P${String(i + 1).padStart(2, '0')}</span><b>${esc(name)}</b><small>${esc(rest.join(' – '))}</small></button>`;
   }).join('')}</div>
   <h2>Your presets</h2>
   <div class="card">${custom.length ? `<div class="btns" style="margin-bottom:10px">${custom.map((p) => `<button class="b ${c.activePreset === p.id ? 'on' : ''}" data-do="preset" data-arg="${J(p.id)}">Load ${esc(p.label)}</button>`).join('')}</div>` : ''}
@@ -164,7 +220,7 @@ function sourceOptions() {
 }
 function winCard(spec, i) {
   const L = S.lists, rt = S.runtime.windows.find((x) => x.id === spec.id) || {}, id = spec.id;
-  const type = { gameplay: 'Gameplay', feed: 'Feed', chat: 'Live chat', aura: 'Aura meter' }[spec.type] || spec.type;
+  const type = { gameplay: 'Gameplay', feed: 'Feed', chat: 'Live chat', aura: 'Aura meter', music: 'Now playing' }[spec.type] || spec.type;
   let body = tog('Show', W(id, 'enabled'), spec.enabled);
   if (spec.type === 'gameplay' || spec.type === 'feed') {
     body += tog('Sound', `${W(id, 'muted')} data-invert="1"`, !spec.muted);
@@ -189,6 +245,13 @@ function winCard(spec, i) {
     const login = spec.platform === 'instagram' ? (S.runtime.loggedIn.instagram ? '<span class="tag ok">logged in</span>' : '<span class="tag">not logged in – use Edit layout and log in</span>') : '';
     body += `<div class="row"><span>Next clip ${login}</span>${btn('Next clip', 'nextClip', id)}</div>`;
   }
+  if (spec.type === 'music') {
+    body += sel('Layout', W(id, 'layout'), spec.layout || 'card', [['card', 'Card – cover, song, progress, buttons'], ['compact', 'Compact strip – one slim line'], ['vinyl', 'Spinning vinyl – the cover on a record']]);
+    body += tog('Cover art', W(id, 'art'), spec.art !== false) + tog('Spin the cover like a record', W(id, 'spin'), !!spec.spin, 'Card layout; the vinyl layout always spins');
+    body += tog('Progress bar', W(id, 'progress'), spec.progress !== false) + tog('Visualizer', W(id, 'visualizer'), spec.visualizer !== false, 'Bouncing bars (they dance to an imaginary beat – Spotify\'s audio can\'t be read)');
+    body += tog('Play / pause / next buttons', W(id, 'controls'), spec.controls !== false, 'Clickable in edit mode – or bind wheel buttons under Controls');
+    body += sel('When nothing is playing', W(id, 'idle'), spec.idle || 'message', [['message', 'Say that nothing is playing'], ['blank', 'Stay empty']]);
+  }
   if (spec.type === 'chat') body += sel('Chat speed', W(id, 'viewers', 'num'), num(spec.viewers, 1000), L.CHAT_SIZES.map(([l, v]) => [v, l]));
   if (spec.type === 'aura') body += `<div class="row"><span>Aura right now<small>${Number(S.runtime.aura).toLocaleString('en')}</small></span>${btn('Reset to 0', 'resetAura')}</div>`;
   const title = String(rt.label || type).replace(/^\d+\s*·\s*/, '');
@@ -205,7 +268,7 @@ P.windows = () => {
     <div class="row" style="display:block"><span>Generated sims (offline)</span><div class="btns" style="margin-top:6px">${L.SIM_KEYS.map((k) => add(L.SOURCES[k].label, 'gameplay', { play: k })).join('')}</div></div>
     <div class="row" style="display:block"><span>Shuffle</span><div class="btns" style="margin-top:6px">${add('Shuffle videos', 'gameplay', { play: 'shuffle', shuffleFrom: L.YT_KEYS, switchEvery: 600 })}${add('Shuffle sims', 'gameplay', { play: 'shuffle', shuffleFrom: L.SIM_KEYS, switchEvery: 300 })}${add('Shuffle everything', 'gameplay', { play: 'shuffle', switchEvery: 600 })}</div></div>
     <div class="row" style="display:block"><span>Feeds</span><div class="btns" style="margin-top:6px">${Object.entries(L.PLATFORMS).map(([k, p]) => add(p.label, 'feed', { platform: k })).join('')}</div></div>
-    <div class="row" style="display:block"><span>Reacts to your race</span><div class="btns" style="margin-top:6px">${add('Live chat', 'chat', { viewers: 1000 })}${add('Aura meter', 'aura')}</div></div>
+    <div class="row" style="display:block"><span>Reacts to your race</span><div class="btns" style="margin-top:6px">${add('Live chat', 'chat', { viewers: 1000 })}${add('Aura meter', 'aura')}${add('Now playing (music)', 'music')}</div></div>
   </div>
   <h2>Your windows</h2>${S.cfg.windows.map(winCard).join('') || '<p class="note">No windows yet – add one above or pick a preset on Home.</p>'}`;
 };
@@ -216,20 +279,37 @@ P.sounds = () => {
     ['Overtake', { type: 'overtake', gained: 1, pos: 5 }], ['Lost a place', { type: 'lostPosition', lost: 1, pos: 6 }], ['Car alongside', { type: 'alongside', side: 'left' }],
     ['Caution', { type: 'caution' }], ['Green flag', { type: 'green' }], ['Pit in', { type: 'pitIn' }], ['Pit out', { type: 'pitOut' }],
     ['Personal best', { type: 'bestLap', time: 30.512 }], ['Clean lap', { type: 'cleanLap' }], ['Clean streak', { type: 'cleanStreak', laps: 5 }],
-    ['Lap milestone', { type: 'milestone', lap: 20 }], ['Race start', { type: 'raceStart' }], ['Last lap', { type: 'whiteFlag' }], ['Win', { type: 'checkered', pos: 1 }]];
+    ['Lap milestone', { type: 'milestone', lap: 20 }], ['Race start', { type: 'raceStart' }], ['Last lap', { type: 'whiteFlag' }], ['Win', { type: 'checkered', pos: 1 }],
+    ['Off track', { type: 'offTrack' }], ['Blue flag', { type: 'blueFlag' }], ['Black flag', { type: 'blackFlag' }], ['Meatball flag', { type: 'meatball' }],
+    ['Low fuel', { type: 'lowFuel', pct: 0.06 }], ['Rev limiter', { type: 'limiter' }], ['Stalled', { type: 'stalled' }], ['Final 5 minutes', { type: 'finalMinutes' }],
+    ['Pit box (timer)', { type: 'pitStall' }], ['Fast pit stop', { type: 'pitStop', secs: 12.4 }], ['Slow pit stop', { type: 'pitStop', secs: 58.1 }]];
+  const spots = [['Car left', { car: 2 }], ['Car right', { car: 3 }], ['Three wide', { car: 4 }], ['Clear', { car: 1 }], ['Caution call', { event: 'caution' }], ['Blue flag call', { event: 'blueFlag' }]];
   return `<h1>Event sounds</h1><p class="lead">Every sound is synthesized by the app. Each event picks a random combo of sounds.</p>
   <div class="card">${tog('Event sounds', G('fx.enabled'), f.enabled)}${tog('Voice lines', G('fx.voice'), f.voice, 'Shouted in random silly voices')}
+    ${tog('Fake spotter', G('fx.spotter'), f.spotter !== false, 'A radio voice that calls cars beside you, flags, fuel and more')}
     ${tog('Screen shake on crashes', G('fx.shake'), f.shake)}
     ${sel('Brainrot level', G('fx.level'), f.level || 'spicy', [['mild', 'Mild – one sound, fewer voice lines'], ['spicy', 'Spicy – combos and voice lines'], ['unhinged', 'Unhinged – extra chaos and squeaky echoes']])}
     ${rng('Volume', `${G('fx.volume')} data-type="num"`, num(f.volume, 70), 0, 100, 5)}
     ${sel('Play them', G('fx.when'), f.when || 'always', [['always', 'Always during a session'], ['overlay', 'Only while the overlay is showing']])}</div>
   <h2>Try them</h2><div class="card"><div class="btns">${btn('Simulate a race (45 s)', 'simulate', undefined, 'primary')}${tests.map(([l, e]) => btn(l, 'testEvent', e)).join('')}</div>
-  <p class="note">Test sounds also make the chat and aura react.</p></div>`;
+  <p class="note">Test sounds also make the chat and aura react.</p></div>
+  <h2>Try the spotter</h2><div class="card"><div class="btns">${spots.map(([l, e]) => btn(l, 'testSpotter', e)).join('')}</div>
+  <p class="note">The spotter only talks in races, and stays quiet on pit road.</p></div>`;
 };
 
 P.story = () => {
   const st = S.cfg.story, r = S.cfg.radio, gws = S.cfg.windows.filter((s) => s.type === 'gameplay');
-  return `<h1>Story &amp; Radio</h1><p class="lead">A story read aloud with big captions on top of a gameplay window, and phonk or lofi in the background.</p>
+  const md = S.cfg.media || {}, mr = S.runtime.media || { none: true };
+  const now = mr.none ? (mr.fake ? 'Test songs starting…' : 'Nothing playing') : `${esc(mr.title)}${mr.artist ? ' – ' + esc(mr.artist) : ''}${mr.playing ? '' : ' (paused)'}`;
+  const from = mr.none ? (S.runtime.platform === 'win32' ? 'Start music in Spotify (or any player)' : 'Start music in the Spotify app') : mr.fake ? 'iBrainrot test songs' : esc(String(mr.app || '').replace(/\.exe$/i, '').replace(/^.*[!\\]/, '') || 'media player');
+  return `<h1>Story, Music &amp; Radio</h1><p class="lead">A story read aloud with big captions, your own music (Spotify) in a Now Playing window with the chat reacting, and a built-in radio.</p>
+  <h2>Your music (Spotify)</h2><div class="card">
+    <div class="row"><span>${now}<small>${from}</small></span><span class="btns">${btn('Previous', 'mediaCmd', 'prev')}${btn(mr.playing ? 'Pause' : 'Play', 'mediaCmd', 'toggle')}${btn('Next', 'mediaCmd', 'next')}</span></div>
+    ${tog('Read what\'s playing', G('media.enabled'), md.enabled !== false, 'Only while you have a Now Playing or chat window. Spotify keeps playing the music itself.')}
+    ${sel('Listen to', G('media.source'), md.source || 'auto', [['auto', 'Spotify first, otherwise any player'], ['spotify', 'Only Spotify']])}
+    ${tog('Chat reacts to your music', G('media.chat'), md.chat !== false, 'New songs, skips, pauses, song requests and vibes')}
+    <div class="row"><span>Add the window<small>Layout, cover, progress bar and more – set them per window on the Windows page</small></span>${btn('Add Now playing', 'addWindow', { type: 'music' })}</div>
+    <div class="row"><span>No music app here?<small>Three minutes of made-up test songs so you can see the window and the chat react</small></span>${btn(mr.fake ? 'Stop test songs' : 'Try with test songs', 'testMusic')}</div></div>
   <h2>Story reader</h2><div class="card">${tog('Story reader', G('story.enabled'), st.enabled)}${tog('Voice', `${G('story.muted')} data-invert="1"`, !st.muted, 'Off = captions only')}
     ${gws.length ? sel('Show on', G('story.windowId'), st.windowId || gws[0].id, gws.map((s) => [s.id, S.runtime.windows.find((x) => x.id === s.id)?.label || s.id])) : '<p class="note">Add a gameplay window to show stories.</p>'}
     ${sel('Stories', G('story.source'), st.source || 'builtin', [['builtin', 'Built-in stories'], ['reddit', 'Reddit (falls back to built-in if blocked)']])}
@@ -277,14 +357,16 @@ P.layout = () => {
     <div class="row"><span>Move windows by hand<small>Drag the coloured bar, resize from the edges</small></span>${btn(S.runtime.editMode ? 'Lock layout' : 'Edit layout', 'editMode', !S.runtime.editMode, S.runtime.editMode ? 'primary' : '')}</div>
     <div class="row"><span>Start over</span>${btn('Reset window positions', 'resetPositions')}</div></div>
   <h2>Look</h2><div class="card">${rng('Overlay opacity', `${G('opacity')} data-type="pct"`, Math.round(num(c.opacity, 1) * 100), 30, 100, 5)}</div>
-  <h2>Performance</h2><div class="card">${tog('Performance mode', G('performance'), c.performance, 'Lower YouTube quality and 30 fps sims. Hidden windows always pause.')}</div>`;
+  <h2>Performance</h2><div class="card">${sel('Free memory of hidden windows', `${G('freeHidden')} data-type="num"`, num(c.freeHidden, 3), [[0, 'Never'], [1, 'After 1 minute hidden'], [3, 'After 3 minutes hidden'], [10, 'After 10 minutes hidden']], 'Gameplay and feed windows unload while hidden (e.g. between cautions) and reload when they show again')}
+    ${tog('Performance mode', G('performance'), c.performance, 'Lower YouTube quality and 30 fps sims. Hidden windows always pause.')}</div>`;
 };
 
 function chatPreview(t) {
   const v = t.vars, n = t.names || ['#ff6b6b', '#4dabf7', '#69db7c'];
   return `<div class="pv" style="background:${v.bg};color:${v.text};font-family:${esc(v.font)};font-size:12px">
-    <div style="display:flex;gap:6px;align-items:center;font-weight:700"><span style="background:${v.live};color:#fff;border-radius:3px;padding:0 5px;font-size:10px">LIVE</span>Chat</div>
-    <div><b style="color:${n[0]}">apex_goblin</b>: HE'S HIM</div><div><b style="color:${n[1 % n.length]}">turbo_otter</b>: <span style="color:${v.at}">@apex_goblin</span> real</div>
+    ${t.layout ? `<div style="text-align:${t.layout === 'youtube' ? 'left' : 'center'};font-weight:700;font-size:11px;padding-bottom:4px;border-bottom:1px solid ${v.border};${t.layout === 'twitch' ? 'text-transform:uppercase' : ''}">${esc(t.title)}</div>`
+      : `<div style="display:flex;gap:6px;align-items:center;font-weight:700"><span style="background:${v.live};color:#fff;padding:0 5px;font-size:10px">LIVE</span>Chat</div>`}
+    <div><b style="color:${v.author || n[0]}">apex_goblin</b>: HE'S HIM</div><div><b style="color:${v.author || n[1 % n.length]}">turbo_otter</b>: <span style="color:${v.at}">@apex_goblin</span> real</div>
     <div style="background:${v.good};border-left:3px solid ${v.goodline};padding:1px 5px;font-weight:700">Gained a place – now P8</div></div>`;
 }
 function auraPreview(t) {
@@ -298,18 +380,37 @@ function auraPreview(t) {
 function appPreview(t) {
   const v = t.vars;
   return `<div class="pv" style="background:${v.bg};color:${v.text};font-family:${esc(v.font)};flex-direction:row;gap:8px">
-    <div style="width:46px;background:${v.panel};border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:5px">
-      <div style="height:8px;border-radius:3px;background:${v.accent}"></div><div style="height:6px;border-radius:3px;background:${v.panel2}"></div><div style="height:6px;border-radius:3px;background:${v.panel2}"></div></div>
-    <div style="flex:1;display:flex;flex-direction:column;gap:6px"><div style="background:${v.panel};border:1px solid ${v.border};border-radius:6px;padding:6px;font-size:11px">Settings</div>
-      <div style="display:flex;gap:6px"><span style="background:${v.accent};color:#fff;border-radius:5px;padding:2px 8px;font-size:11px">On</span><span style="background:${v.panel2};border-radius:5px;padding:2px 8px;font-size:11px;color:${v.muted}">Off</span></div>
-      <div style="height:6px;border-radius:3px;background:linear-gradient(90deg, ${v.accent}, ${v.accent2})"></div></div></div>`;
+    <div style="width:46px;background:${v.panel};padding:6px;display:flex;flex-direction:column;gap:5px">
+      <div style="height:8px;background:${v.accent}"></div><div style="height:6px;background:${v.panel2}"></div><div style="height:6px;background:${v.panel2}"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:6px"><div style="background:${v.panel};border:1px solid ${v.border};padding:6px;font-size:11px">Settings</div>
+      <div style="display:flex;gap:6px"><span style="background:${v.accent};color:#fff;padding:2px 8px;font-size:10px;font-weight:800;text-transform:uppercase">On</span><span style="background:${v.panel2};padding:2px 8px;font-size:11px;color:${v.muted}">Off</span></div>
+      <div style="height:6px;background:linear-gradient(90deg, ${v.accent}, ${v.accent2})"></div></div></div>`;
+}
+function stylePreview(id) {
+  if (id === 'paint') return `<div class="pv" style="background:#c0c0c0;flex-direction:row;gap:6px;font-family:'Comic Sans MS','Chalkboard SE',cursive;color:#000">
+    <div style="width:40px;display:flex;flex-direction:column;gap:4px">${['#f00', '#ff0', '#0f0', '#0ff'].map((c) => `<div style="height:12px;border:1px solid #000;background:${c}"></div>`).join('')}</div>
+    <div style="flex:1;background:#fff;border:1px solid #000;padding:6px;display:flex;flex-direction:column;gap:6px">
+      <b style="font-size:15px;background:linear-gradient(transparent 50%,#ff0 50%);transform:rotate(-2deg);width:max-content">Settings!!</b>
+      <span style="border:2px solid #000;border-radius:255px 15px 225px 15px/15px 225px 15px 255px;padding:1px 8px;width:max-content;font-size:11px;font-weight:700;background:#0f0">ON</span>
+      <span style="font-size:10px">it do be like that</span></div></div>`;
+  return `<div class="pv" style="background:#121218;color:#eee;font-family:system-ui,'Segoe UI',sans-serif;flex-direction:row;gap:8px">
+    <div style="width:40px;background:#1b1b24;border-radius:6px;padding:5px;display:flex;flex-direction:column;gap:5px"><div style="height:7px;border-radius:3px;background:#e5362b"></div><div style="height:6px;border-radius:3px;background:#2e2e3d"></div><div style="height:6px;border-radius:3px;background:#2e2e3d"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:7px"><b style="font-size:14px;font-weight:600">Settings</b>
+      <span style="width:30px;height:16px;border-radius:8px;background:#e5362b;position:relative"><span style="position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff"></span></span>
+      <div style="height:6px;border-radius:3px;background:#1b1b24;border:1px solid #2e2e3d"></div></div></div>`;
 }
 P.themes = () => {
   const T = window.BR_THEMES, th = S.cfg.theme || {};
   const grid = (kind, cur, preview) => `<div class="grid small">${Object.entries(T[kind]).map(([id, t]) =>
     `<button class="theme ${cur === id ? 'on' : ''}" data-theme-kind="${kind}" data-theme-id="${id}">${preview(t)}<div class="nm">${esc(t.label)}</div></button>`).join('')}</div>`;
   return `<h1>Themes</h1><p class="lead">Pick a look for the app, the live chat and the aura meter. Changes apply instantly – OBS sources follow too.</p>
-  <h2>App (this window, edit-mode frames, dialogs)</h2>${grid('app', th.app || 'brainrot', appPreview)}
+  <h2>Look</h2><div class="grid small">${[['paint', 'Meme (MS Paint)', 'drawn with a mouse at 3 am'], ['serious', 'Serious (clean)', 'for when people are watching']].map(([id, name, sub]) =>
+    `<button class="theme ${(th.style || 'paint') === id ? 'on' : ''}" data-theme-kind="style" data-theme-id="${id}">${stylePreview(id)}<div class="nm">${name}<small style="display:block;font-weight:400;opacity:.7;font-size:11px">${sub}</small></div></button>`).join('')}</div>
+  <p class="note">Switching the look also switches the live chat and aura meter to match – change them separately below.</p>
+  <h2>Meme look font</h2><div class="card">${['meme', 'serious'].map((kind) => `<div class="row"><span>${kind === 'meme' ? 'Meme fonts' : 'Serious fonts'}${kind === 'meme' ? '<small>Papyrus and Jokerman come with Microsoft Office – without it a similar font is used</small>' : '<small>Keep the Meme look but make it readable</small>'}</span>
+    <span class="btns">${Object.entries(S.lists.PAINT_FONTS).filter(([, f]) => f.kind === kind).map(([id, f]) =>
+      `<button class="b ${(th.font || 'comic') === id ? 'on' : ''}" data-theme-kind="font" data-theme-id="${id}" style="font-family:${esc(f.stack)}">${esc(f.label)}</button>`).join('')}</span></div>`).join('')}</div>
+  <h2>Colours (this window, edit-mode frames, dialogs)</h2>${grid('app', th.app || 'brainrot', appPreview)}
   <h2>Live chat</h2>${grid('chat', th.chat || 'dark', chatPreview)}
   <h2>Aura meter</h2>${grid('aura', th.aura || 'glow', auraPreview)}`;
 };
@@ -337,16 +438,45 @@ P.advanced = () => `<h1>Advanced</h1><p class="lead">Files, logs and restarting.
   <p class="note">Version ${esc(S.runtime.version)} · ${esc(S.runtime.platform)} · local server port ${esc(S.runtime.serverPort)}</p>`;
 
 // ---- rendering & events -----------------------------------------------------------------------
+// ---- settings search: shows the matching settings themselves (they work right there), grouped by page.
+const $q = document.getElementById('q');
+let query = '';
+function searchPage() {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (t) => { const x = t.toLowerCase(); return words.every((w) => x.includes(w)); };
+  const tpl = document.createElement('template');
+  let html = '', total = 0;
+  for (const b of document.querySelectorAll('#nav button[data-tab]')) {
+    const t = b.dataset.tab;
+    if (!P[t]) continue;
+    tpl.innerHTML = P[t]();
+    const found = [];
+    for (const row of tpl.content.querySelectorAll('.row')) if (hit(row.textContent)) found.push(row.outerHTML);
+    for (const bt of tpl.content.querySelectorAll('button.b, button.preset')) {
+      if (bt.closest('.row') && found.length && hit(bt.closest('.row').textContent)) continue;
+      if (hit(bt.textContent)) found.push(`<div class="row"><span>${esc(bt.textContent.trim())}</span>${bt.outerHTML.replace(/class="preset[^"]*"/, 'class="b"')}</div>`);
+    }
+    for (const h of tpl.content.querySelectorAll('h2')) if (hit(h.textContent)) found.push(`<div class="row"><span>Section: ${esc(h.textContent)}</span><button class="b ghost" data-goto="${t}">Open</button></div>`);
+    if (!found.length) continue;
+    total += found.length;
+    html += `<h2>${esc(b.textContent)}</h2><div class="card">${found.slice(0, 12).join('')}</div><button class="b ghost" data-goto="${t}">Open ${esc(b.textContent)}</button>`;
+  }
+  return `<h1>Search</h1><p class="lead">${total ? `${total} result${total === 1 ? '' : 's'} for` : 'Nothing found for'} “${esc(query)}”. Change things right here, or open the page.</p>${html}`;
+}
+$q.addEventListener('input', () => { query = $q.value.trim(); render(); $page.scrollTop = 0; });
+$q.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $q.value = ''; query = ''; render(); } });
+document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $q.focus(); $q.select(); } });
+
 function render() {
   if (!S) return;
   if (busy) { pending = true; return; }
   pending = false;
   window.applyBrTheme && applyBrTheme('app', S.cfg.theme?.app || 'brainrot');
-  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
-  document.getElementById('ver').textContent = `v${S.runtime.version}`;
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', !query && b.dataset.tab === tab));
+  document.getElementById('ver').textContent = `Build ${S.runtime.version}`;
   renderTop();
   const y = $page.scrollTop;
-  $page.innerHTML = P[tab]();
+  $page.innerHTML = query ? searchPage() : P[tab]();
   $page.scrollTop = y;
 }
 
@@ -379,9 +509,21 @@ document.addEventListener('focusout', (e) => { if (e.target.tagName === 'SELECT'
 
 document.addEventListener('click', async (e) => {
   const nav = e.target.closest('#nav button[data-tab]');
-  if (nav) { tab = nav.dataset.tab; render(); $page.scrollTop = 0; return; }
+  if (nav) { tab = nav.dataset.tab; $q.value = ''; query = ''; render(); $page.scrollTop = 0; return; }
+  const go = e.target.closest('[data-goto]');
+  if (go) { tab = go.dataset.goto; $q.value = ''; query = ''; render(); $page.scrollTop = 0; return; }
   const th = e.target.closest('[data-theme-kind]');
-  if (th) { if (th.dataset.themeKind === 'app') applyBrTheme('app', th.dataset.themeId); await hub.set(`theme.${th.dataset.themeKind}`, th.dataset.themeId); return; }
+  if (th) {
+    const kind = th.dataset.themeKind, id = th.dataset.themeId;
+    if (kind === 'app') applyBrTheme('app', id);
+    if (kind === 'font') applyBrFont(S.lists.PAINT_FONTS[id]?.stack);
+    if (kind === 'style') {
+      applyBrStyle(id);
+      await hub.set('theme.chat', id === 'paint' ? 'paint' : 'dark');
+      await hub.set('theme.aura', id === 'paint' ? 'paint' : 'glow');
+    }
+    await hub.set(`theme.${kind}`, id); return;
+  }
   const cp = e.target.closest('[data-copy]');
   if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent = 'Copied'; } catch { cp.textContent = 'Copy failed'; } return; }
   const b = e.target.closest('[data-do]');

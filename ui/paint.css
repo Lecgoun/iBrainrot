@@ -1,0 +1,166 @@
+/* iBrainrot "Meme" look – like it was drawn in a 1998 paint program by someone who should be driving.
+   Active when <html data-style="paint">. The "Serious" look is the page's own stylesheet. */
+html[data-style=paint] {
+  --paint: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Comic Sans", cursive;
+  --chrome: Tahoma, Verdana, Geneva, "MS Sans Serif", sans-serif;
+  --hi: #ffff00;
+  --bevel: inset -1px -1px #0a0a0a, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --sunk: inset -1px -1px #fff, inset 1px 1px #0a0a0a, inset -2px -2px #dfdfdf, inset 2px 2px #808080;
+  --wob1: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  --wob2: 15px 255px 15px 225px / 225px 15px 255px 15px;
+  --pal1: linear-gradient(90deg, #000 0 7.15%, #808080 0 14.3%, #800000 0 21.45%, #808000 0 28.6%, #008000 0 35.75%, #008080 0 42.9%, #000080 0 50.05%,
+    #800080 0 57.2%, #808040 0 64.35%, #004040 0 71.5%, #0080ff 0 78.65%, #004080 0 85.8%, #8000ff 0 92.95%, #804000 0);
+  --pal2: linear-gradient(90deg, #fff 0 7.15%, #c0c0c0 0 14.3%, #f00 0 21.45%, #ff0 0 28.6%, #0f0 0 35.75%, #0ff 0 42.9%, #00f 0 50.05%,
+    #f0f 0 57.2%, #ffff80 0 64.35%, #00ff80 0 71.5%, #80ffff 0 78.65%, #8080ff 0 85.8%, #ff0080 0 92.95%, #ff8040 0);
+}
+html[data-style=paint] ::selection { background: var(--hi); color: #000; }
+html[data-style=paint] ::-webkit-scrollbar { width: 16px; background: repeating-conic-gradient(#fff 0 25%, #c0c0c0 0 50%) 0 0 / 2px 2px; }
+html[data-style=paint] ::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--bevel); }
+
+/* =============================== Hub =============================== */
+html[data-style=paint]:has(body.hub) { background: #808080; color-scheme: light; }
+html[data-style=paint] body.hub { --p1: #fff; --p2: #fff; --txt: #000; --mut: #333; --line: #000;
+  background: #808080; color: #000; font: 15px/1.4 var(--paint); letter-spacing: 0; }
+html[data-style=paint] .hub a { color: #0000ff; }
+html[data-style=paint] .hub code { background: #ffff80; border: 1.5px solid #000; font-family: "Courier New", monospace; }
+
+/* the program frame: grey toolbox on the left */
+html[data-style=paint] .hub #nav { background: #c0c0c0; border-right: 0; box-shadow: var(--bevel); width: 200px; padding-bottom: 4px; }
+html[data-style=paint] .hub #flag { display: block; order: 98; height: 32px; margin: 8px 10px 4px; opacity: 1; border: 1px solid #000; box-shadow: var(--sunk);
+  background: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 7.15%), linear-gradient(transparent calc(50% - .5px), #000 0 calc(50% + .5px), transparent 0),
+    var(--pal1) top / 100% 50% no-repeat, var(--pal2) bottom / 100% 50% no-repeat; }
+html[data-style=paint] .hub #nav .grow { order: 97; }
+html[data-style=paint] .hub #search { border-bottom: 0; padding: 4px 10px 10px; }
+html[data-style=paint] .hub #q { border-radius: 0; background: #fff; color: #000; border: 0; box-shadow: var(--sunk); padding: 6px 8px; font: 12px var(--chrome); }
+html[data-style=paint] .hub #nav .ver { order: 99; border-top: 0; font: 11px var(--chrome); color: #000; text-transform: none; letter-spacing: 0; padding: 4px 12px; }
+html[data-style=paint] .hub #brand { border-bottom: 0; padding: 14px 12px 10px; }
+html[data-style=paint] .hub #brand .logo { clip-path: none; width: 46px; height: 44px; flex: none; border-radius: 52% 44% 56% 46% / 48% 56% 44% 52%;
+  background: #ff0000; border: 3px solid #000; font: bold 19px var(--paint); letter-spacing: 0; transform: rotate(-9deg); }
+html[data-style=paint] .hub #brand b { font: bold 22px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub #brand small { font: 11px/1.2 var(--paint); color: #000; text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub #nav button { border-radius: 0; margin: 2px 10px; padding: 6px 10px; gap: 9px; border: 0; background: #c0c0c0; color: #000;
+  font: 13px var(--chrome); text-transform: none; letter-spacing: 0; box-shadow: var(--bevel); }
+html[data-style=paint] .hub #nav button::before { content: ''; min-width: 0; width: 12px; height: 12px; border: 1px solid #000; background: var(--sw, #000); flex: none; }
+html[data-style=paint] .hub #nav button:hover { background: #d0d0d0; }
+html[data-style=paint] .hub #nav button.on { box-shadow: var(--sunk); font-weight: bold; border: 0;
+  background: repeating-conic-gradient(#fff 0 25%, #c0c0c0 0 50%) 0 0 / 2px 2px; }
+html[data-style=paint] .hub #nav button:nth-of-type(1) { --sw: #ff0000; }
+html[data-style=paint] .hub #nav button:nth-of-type(2) { --sw: #ffff00; }
+html[data-style=paint] .hub #nav button:nth-of-type(3) { --sw: #00ff00; }
+html[data-style=paint] .hub #nav button:nth-of-type(4) { --sw: #00ffff; }
+html[data-style=paint] .hub #nav button:nth-of-type(5) { --sw: #0000ff; }
+html[data-style=paint] .hub #nav button:nth-of-type(6) { --sw: #ff00ff; }
+html[data-style=paint] .hub #nav button:nth-of-type(7) { --sw: #ff8040; }
+html[data-style=paint] .hub #nav button:nth-of-type(8) { --sw: #804000; }
+html[data-style=paint] .hub #nav button:nth-of-type(9) { --sw: #8000ff; }
+html[data-style=paint] .hub #nav button:nth-of-type(10) { --sw: #808080; }
+
+/* status bar on top */
+html[data-style=paint] .hub main { background: #808080; }
+html[data-style=paint] .hub #top { background: #c0c0c0; border-bottom: 0; box-shadow: var(--bevel); padding: 5px; gap: 5px; min-height: 0; }
+html[data-style=paint] .hub .cell { border-radius: 0; min-height: 0; border-right: 0; box-shadow: var(--sunk); background: #fff; padding: 3px 12px; }
+html[data-style=paint] .hub .cell small { font: 10.5px var(--chrome); color: #555; text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub .cell b, html[data-style=paint] .hub .cell b.mono { font: bold 15px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub .cell.st b::before { border-radius: 50%; border: 1.5px solid #000; width: 10px; height: 10px; }
+html[data-style=paint] .hub .cell.st.live b::before { background: #00ff00; box-shadow: none; }
+html[data-style=paint] .hub #top .acts { padding: 0 4px; }
+html[data-style=paint] .hub #top button.b { clip-path: none; border: 0; border-radius: 0; background: #c0c0c0; color: #000; box-shadow: var(--bevel);
+  font: 12px var(--chrome); text-transform: none; letter-spacing: 0; padding: 6px 14px; transform: none; }
+html[data-style=paint] .hub #top button.b:hover { background: #d0d0d0; }
+html[data-style=paint] .hub #top button.b:active { box-shadow: var(--sunk); }
+html[data-style=paint] .hub #top button.b.primary { font-weight: bold; outline: 1px solid #000; outline-offset: -1px; }
+
+/* the canvas */
+html[data-style=paint] .hub #page { background: #fff; margin: 10px; border: 1px solid #000; box-shadow: 4px 4px 0 #404040; padding: 22px 30px 50px; }
+html[data-style=paint] .hub h1 { display: inline-block; font: bold 36px var(--paint); text-transform: none; letter-spacing: 0; margin: 0 0 10px;
+  padding: 0 8px; transform: rotate(-1.5deg); background: linear-gradient(transparent 52%, var(--hi) 52% 90%, transparent 90%); }
+html[data-style=paint] .hub h1::before { content: none; }
+html[data-style=paint] .hub p.lead { color: #222; font-size: 15px; }
+html[data-style=paint] .hub h2 { display: block; font: bold 20px var(--paint); text-transform: none; letter-spacing: 0; color: #000; border-bottom: 0; margin: 28px 0 10px;
+  text-decoration: underline wavy var(--t-accent, #f00) 2px; text-underline-offset: 7px; }
+html[data-style=paint] .hub h2::before { content: counter(sec) '. '; font: inherit; color: #000; }
+html[data-style=paint] .hub .card { background: #fff; border: 3px solid #000; border-radius: var(--wob1); padding: 4px 22px; margin-bottom: 16px; }
+html[data-style=paint] .hub .card:nth-of-type(even) { border-radius: var(--wob2); }
+html[data-style=paint] .hub .row { border-bottom: 2px dashed #b5b5b5; }
+html[data-style=paint] .hub .row:last-child { border-bottom: 0; }
+html[data-style=paint] .hub .row small { color: #555; font-size: 12.5px; }
+html[data-style=paint] .hub .note { color: #444; }
+html[data-style=paint] .hub select, html[data-style=paint] .hub input[type=text] { background: #fff; color: #000; border: 2.5px solid #000; border-radius: var(--wob2);
+  font: 14px var(--paint); padding: 5px 10px; }
+html[data-style=paint] .hub select:focus { outline: 3px solid var(--hi); }
+html[data-style=paint] .hub input[type=range] { -webkit-appearance: none; appearance: none; height: 4px; background: #000; border-radius: 3px; }
+html[data-style=paint] .hub input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; cursor: pointer; width: 20px; height: 20px; border-radius: 50% 40% 55% 45%; background: var(--hi); border: 2.5px solid #000; }
+html[data-style=paint] .hub .val { font: bold 15px var(--paint); }
+html[data-style=paint] .hub .seg { display: inline-flex; width: auto; height: auto; background: none; border: 2.5px solid #000; border-radius: var(--wob1); overflow: hidden; }
+html[data-style=paint] .hub .seg::after { content: none; }
+html[data-style=paint] .hub .seg:has(input:checked) { background: none; border-color: #000; }
+html[data-style=paint] .hub .seg b { display: block; }
+html[data-style=paint] .hub .seg b { font: bold 12.5px var(--paint); letter-spacing: 0; background: #fff; color: #aaa; padding: 4px 12px; }
+html[data-style=paint] .hub .seg input:not(:checked) ~ .off { background: #ff0000; color: #fff; }
+html[data-style=paint] .hub .seg input:checked ~ .on { background: #00ff00; color: #000; }
+
+html[data-style=paint] .hub button.b { clip-path: none; background: #fff; color: #000; border: 2.5px solid #000; border-radius: var(--wob1); padding: 6px 16px;
+  font: bold 14px var(--paint); text-transform: none; letter-spacing: 0; box-shadow: 2px 3px 0 #000; transition: transform .08s; }
+html[data-style=paint] .hub button.b:nth-child(even) { border-radius: var(--wob2); }
+html[data-style=paint] .hub button.b:hover { background: var(--hi); transform: rotate(-1.5deg); }
+html[data-style=paint] .hub button.b:active { transform: translate(2px, 3px); box-shadow: none; }
+html[data-style=paint] .hub button.b.primary { background: var(--t-accent, #f00); color: #fff; }
+html[data-style=paint] .hub button.b.primary:hover { background: var(--t-accent2, #f80); }
+html[data-style=paint] .hub button.b.ghost { background: #fff; box-shadow: 2px 3px 0 #000; }
+html[data-style=paint] .hub button.b.ghost:hover { background: var(--hi); box-shadow: 2px 3px 0 #000; }
+html[data-style=paint] .hub button.b.danger:hover { background: #ff0000; color: #fff; box-shadow: 2px 3px 0 #000; }
+html[data-style=paint] .hub button.b.on { background: #00ffff; color: #000; }
+html[data-style=paint] .hub .tag { font: bold 11.5px var(--paint); background: #fff; color: #000; border: 2px solid #000; border-radius: 10px 3px 12px 4px;
+  text-transform: none; letter-spacing: 0; padding: 0 7px; }
+html[data-style=paint] .hub .tag.ok { background: #00ff00; }
+
+/* presets: sticky notes */
+html[data-style=paint] .hub .grid { gap: 12px; }
+html[data-style=paint] .hub .preset { clip-path: none; border: 2.5px solid #000; border-radius: var(--wob2); background: #ffff80; color: #000; min-height: 78px;
+  transform: rotate(-.8deg); box-shadow: 3px 4px 0 rgba(0, 0, 0, .25); transition: transform .1s; }
+html[data-style=paint] .hub .preset:nth-child(3n+2) { background: #80ffff; border-radius: var(--wob1); transform: rotate(.7deg); }
+html[data-style=paint] .hub .preset:nth-child(3n) { background: #ffa0d0; transform: rotate(-.3deg); }
+html[data-style=paint] .hub .preset:nth-child(4n) { background: #a0ff80; }
+html[data-style=paint] .hub .preset:hover { transform: rotate(0) scale(1.03); border-left-color: #000; }
+html[data-style=paint] .hub .preset.on { background: var(--t-accent, #f00); color: #fff; outline: 3px dashed #000; outline-offset: 4px; }
+html[data-style=paint] .hub .preset .pn { font: bold 13px var(--paint); color: #000; }
+html[data-style=paint] .hub .preset b { font: bold 17px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub .preset small { color: #222; }
+html[data-style=paint] .hub .preset.on .pn, html[data-style=paint] .hub .preset.on small { color: #fff; }
+
+/* windows + themes + tables */
+html[data-style=paint] .hub .win h3 { font: bold 18px var(--paint); text-transform: none; }
+html[data-style=paint] .hub .win .head { border-bottom: 2px dashed #b5b5b5; }
+html[data-style=paint] .hub .theme { border: 3px solid #000; border-radius: var(--wob1); }
+html[data-style=paint] .hub .theme:nth-child(even) { border-radius: var(--wob2); }
+html[data-style=paint] .hub .theme.on { outline: 3px dashed var(--t-accent, #f00); outline-offset: 4px; }
+html[data-style=paint] .hub .theme .nm { background: #fff; color: #000; border-top: 3px solid #000; font: bold 14px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] .hub th { font: bold 13px var(--paint); color: #000; text-transform: none; letter-spacing: 0; border-bottom: 3px solid #000; }
+html[data-style=paint] .hub td { border-bottom: 2px dashed #b5b5b5; }
+
+/* =============================== Overlay edit bar (frame.html) =============================== */
+html[data-style=paint] #bar { padding: 0 4px 0 0; font-family: var(--paint); background: #fff; color: #000; border-bottom: 3px solid #000; gap: 8px; }
+html[data-style=paint] body.edit #bar { color: #000; text-shadow: none; }
+html[data-style=paint] #bar::before { width: 30px; background: linear-gradient(#f00 0 33%, #ff0 0 66%, #00f 0); border-right: 2px solid #000; }
+html[data-style=paint] #bar b { font: bold 13.5px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] #hint { font-size: 11.5px; text-transform: none; letter-spacing: 0; opacity: .75; }
+html[data-style=paint] #bar button { clip-path: none; background: #fff; color: #000; border: 2px solid #000; border-radius: var(--wob1); padding: 2px 10px;
+  font: bold 12px var(--paint); text-transform: none; letter-spacing: 0; }
+html[data-style=paint] #bar button:hover { background: var(--hi); }
+
+/* =============================== Set-control dialog (bind.html) =============================== */
+html[data-style=paint]:has(body.bind) { background: #fff; color-scheme: light; }
+html[data-style=paint] body.bind { background: #fff; color: #000; font: 15px var(--paint); }
+html[data-style=paint] body.bind::before { height: 16px; opacity: 1; border-bottom: 2px solid #000; background: var(--pal2); }
+html[data-style=paint] .bind h1 { font: bold 22px var(--paint); text-transform: none; transform: rotate(-1deg); }
+html[data-style=paint] .bind .wait { border: 3px dashed #000; border-radius: var(--wob1); background: #ffff80; text-transform: none; letter-spacing: 0;
+  animation: br-wiggle 1.2s ease-in-out infinite; }
+@keyframes br-wiggle { 50% { transform: rotate(-1deg) scale(1.01); } }
+html[data-style=paint] .bind .row .k { text-transform: none; letter-spacing: 0; font-size: 14px; opacity: .8; }
+html[data-style=paint] .bind .row .v { font: bold 15px var(--paint); }
+html[data-style=paint] .bind button { clip-path: none; background: #fff; color: #000; border: 2.5px solid #000; border-radius: var(--wob2);
+  font: bold 13.5px var(--paint); text-transform: none; letter-spacing: 0; box-shadow: 2px 3px 0 #000; }
+html[data-style=paint] .bind button:hover { background: var(--hi); filter: none; }
+html[data-style=paint] .bind button.primary { background: var(--t-accent, #f00); color: #fff; }
+html[data-style=paint] .bind #msg.ok { color: #008000; }
+html[data-style=paint] .bind #msg.err { color: #d00000; }

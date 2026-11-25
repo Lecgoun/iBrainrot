@@ -220,6 +220,16 @@ const LINES = {
   raceStart: ['LIGHTS OUT. LOCK IN', 'HERE WE GO', 'SURVIVE TURN ONE'],
   win: ['UNDISPUTED', 'FINAL BOSS BEHAVIOUR', 'WINNER WINNER', 'CHAMPION', 'BOW DOWN'],
   checkered: ['G G. GO NEXT', 'WE TAKE THOSE', 'RACE OVER', 'THAT WAS SOMETHING'],
+  offTrack: ['GRASS INSPECTION', 'THAT IS NOT THE TRACK', 'TOURING THE COUNTRYSIDE', 'LAWNMOWER MODE', 'OFF ROAD DLC UNLOCKED', 'TRACK LIMITS? NEVER HEARD OF THEM'],
+  blueFlag: ['BLUE FLAG. MOVE', 'YOU ARE BEING LAPPED', 'FASTER CAR BEHIND. PANIC', 'LET HIM BY', 'THE LEADERS SAY HI'],
+  blackFlag: ['BLACK FLAG. IT IS OVER', 'YOU ARE IN TROUBLE', 'PRINCIPAL\'S OFFICE. NOW', 'STEWARDS ARE TYPING'],
+  meatball: ['MEATBALL FLAG', 'THE CAR IS HELD TOGETHER BY VIBES', 'REPAIRS NEEDED. TAPE NOT INCLUDED', 'PARTS ARE FALLING OFF'],
+  lowFuel: ['RUNNING ON FUMES', 'FUEL SAVING ARC', 'THE TANK IS EMPTY. LIKE MY WALLET', 'LIFT AND COAST. OR PRAY'],
+  limiter: ['ON THE LIMITER', 'HE IS COOKING', 'SHIFT. SHIFT. SHIFT', 'BRAP BRAP BRAP', 'MAXIMUM REVS. MINIMUM THOUGHTS'],
+  stalled: ['HE STALLED IT', 'ENGINE SAID NO', 'TURN IT OFF AND ON AGAIN', 'THE CAR IS SLEEPING'],
+  finalMinutes: ['FIVE MINUTES LEFT. LOCK IN', 'FINAL MINUTES. DOUBLE AURA', 'THIS IS THE ENDGAME', 'HYPE MODE ACTIVATED'],
+  pitFast: ['LIGHTNING PIT STOP', 'THE CREW IS HIM', 'FORMULA ONE CREW', 'SPEEDRUN PIT STOP'],
+  pitSlow: ['WERE THEY MAKING A SANDWICH', 'SLOWEST PIT STOP IN HISTORY', 'THE CREW FELL ASLEEP', 'DID THEY CHANGE THE ENGINE TOO'],
 };
 let voices = [];
 function loadVoices() { voices = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)); }
@@ -234,6 +244,33 @@ function say(text, style, volume) {
   u.pitch = s.pitch; u.rate = s.rate; u.volume = Math.max(0, Math.min(1, volume));
   speechSynthesis.speak(u);
 }
+
+// ---- fake spotter lines (original) -----------------------------------------------------------------
+const SPOT_CARS = {
+  1: ['clear', 'clear. probably', 'clear clear clear', 'you are clear. for now', 'clear. he gave up', 'all clear, breathe'],
+  2: ['car left', 'car left, car left', 'car left. still there', 'left side. he is glued to you', 'car left, do not move a muscle'],
+  3: ['car right', 'car right, car right', 'car right. still there', 'right side. he wants it', 'car right, hold your line chief'],
+  4: ['three wide! pray', 'three wide, you are the sandwich', 'cars both sides, good luck', 'three wide. this is fine'],
+  5: ['two cars left', 'two left. a whole convoy', 'two cars left, stay calm'],
+  6: ['two cars right', 'two right. it is a party', 'two cars right, hold it'],
+};
+const SPOT_EVENT_LINES = {
+  caution: ['caution caution, slow it down', 'yellow, yellow, slow down chief', 'caution is out. reel time'],
+  green: ['green green green', 'green flag, go go go', 'we are green, send it'],
+  whiteFlag: ['white flag, last lap, do not bin it', 'last lap. bring it home', 'white flag, no heroics'],
+  raceStart: ['green flag, eyes up, nobody crash', 'here we go, survive turn one', 'lights out, stay calm'],
+  blueFlag: ['blue flag, let him by. or do not. i am not your mom', 'faster car behind, be nice', 'leaders coming, check your mirrors'],
+  blackFlag: ['that is a black flag. pit now. sorry', 'black flag. we need to talk', 'black flag, the stewards want a word'],
+  meatball: ['meatball. the car needs a doctor', 'repairs needed. box this lap', 'meatball flag, bits are falling off'],
+  offTrack: ['you are in the grass. the grass is not the track', 'back on the tarmac please', 'you went sightseeing'],
+  lowFuel: ['fuel is low. lift and coast', 'you are on fumes, save it', 'fuel is critical, do not get greedy'],
+  limiter: ['you are on the limiter, shift', 'shift! shift!', 'that engine is screaming, shift up'],
+  finalMinutes: ['five minutes left, lock in', 'five minutes, this is it', 'final five, no mistakes'],
+  pitStall: ['in the box, stopwatch running', 'box box. hands off the wheel', 'stop on your marks. ok close enough'],
+  checkered: ['checkered flag. that is the race', 'and that is the flag, cool down lap', 'race over, nice one'],
+  stalled: ['you stalled it. restart, restart', 'engine is off, fire it up', 'restart the engine chief'],
+};
+function radioClick(vol = 0.7) { const t = now() + 0.01; noise(t, 0.07, 0.35 * vol, 'bandpass', 2600, 1.5); noise(t + 0.05, 0.05, 0.15 * vol, 'highpass', 4000); }
 
 // ---- event recipes: several variants each, picked at random --------------------------------------
 const R = {
@@ -256,6 +293,18 @@ const R = {
   whiteFlag: [() => { S.drumroll(1.4); later(1600, S.dramatic); }, () => { S.dramatic(); later(1800, () => S.heartbeat(3)); }],
   alongside: [() => S.heartbeat(3), () => { S.heartbeat(2); later(1500, () => S.squeak(1)); }],
   raceStart: [() => { S.countdown(); later(1600, S.rocket); }, () => { S.drumroll(1); later(1300, S.airhorn); }],
+  offTrack: [() => { S.slideDown(); later(500, S.boing); }, () => { S.scratch(); later(300, () => S.honk(2)); }, () => S.wahwah(), () => { S.boing(); later(250, S.boing); later(500, S.boing); }],
+  blueFlag: [() => S.honk(3), () => { S.siren(1); later(900, () => S.honk(2)); }, () => { S.whoosh(); later(300, () => S.honk(1)); }],
+  blackFlag: [() => { S.dramatic(); later(1600, S.gameOver); }, () => { S.siren(2); later(1500, S.sad); }],
+  meatball: [() => { S.clang(); later(300, S.deflate); }, () => { S.bonk(); later(250, S.slideDown); later(900, () => S.squeak(2)); }],
+  lowFuel: [() => { S.deflate(); later(700, () => S.squeak(1)); }, () => { S.slideDown(); later(900, S.glitch); }],
+  limiter: [() => S.laser(3), () => S.kazoo([0, 12, 0, 12, 0, 12]), () => { S.glitch(); later(200, S.glitch); later(400, S.glitch); }],
+  stalled: [() => { S.deflate(); later(800, S.sad); }, () => S.gameOver(), () => { S.slideDown(); later(900, S.rimshot); }],
+  finalMinutes: [() => { S.drumroll(1.4); later(1500, () => S.airhorn(3)); }, () => { S.countdown(); later(1500, S.bassDrop); }],
+  pitStall: [() => S.woodblock()],
+  pitFast: [() => { S.kaching(); later(300, () => S.coins(5)); }, () => { S.powerUp(); later(300, () => S.airhorn(2)); }],
+  pitOk: [() => S.bell(), () => S.coin()],
+  pitSlow: [() => S.sad(), () => S.wahwah(), () => { S.slideDown(); later(800, S.deflate); }],
   checkered: [() => { stopElevator(); S.fanfare(true); S.crowd(); later(400, S.partyHorn); }, () => { stopElevator(); S.fanfare(true); later(300, () => S.applause(2)); }],
   win: [() => { stopElevator(); S.choir(2.5); S.fanfare(true); later(600, () => S.airhorn(3)); later(1600, S.bassDrop); later(900, () => S.applause(2.5)); },
     () => { stopElevator(); S.airhorn(4); later(1300, S.partyHorn); later(1500, S.partyHorn); later(1800, () => S.choir(2)); later(2000, () => S.coins(10)); }],
@@ -271,6 +320,7 @@ window.fx = {
     let key = e.type;
     if (e.type === 'incident') key = (e.amount || 1) >= 4 ? 'incidentBig' : (e.amount || 1) >= 2 ? 'incident' : 'incidentSmall';
     if (e.type === 'checkered' && e.pos === 1) key = 'win';
+    if (e.type === 'pitStop') key = e.secs < 20 ? 'pitFast' : e.secs > 40 ? 'pitSlow' : 'pitOk';
     if (e.type === 'stop') { stopElevator(); speechSynthesis.cancel(); return; }
     if (level === 'mild' && e.type === 'cleanLap' && chance(0.5)) return;
     const recipes = R[key];
@@ -278,7 +328,7 @@ window.fx = {
     if (level === 'unhinged' && chance(0.45)) later(rnd(300, 1400), pick(CHAOS));
     if (level === 'unhinged' && key.startsWith('incident')) later(rnd(600, 1200), pick(CHAOS));
     // voice
-    const quiet = ['cleanLap'].includes(e.type);
+    const quiet = ['cleanLap', 'pitStall'].includes(e.type);
     const voiceChance = level === 'mild' ? 0.35 : level === 'spicy' ? 0.8 : 1;
     if (opts.voice && !quiet && LINES[key] && chance(voiceChance)) {
       const line = pick(LINES[key]);
@@ -289,6 +339,23 @@ window.fx = {
         if (level === 'unhinged' && style !== 'chipmunk' && chance(0.5)) say(line, 'chipmunk', vol * 0.8); // squeaky echo
       });
     }
+  },
+  // Fake spotter: a radio squelch, a flat fast voice, another squelch.
+  spot(what, opts = {}) {
+    resume();
+    const lines = what.car ? SPOT_CARS[what.car] : SPOT_EVENT_LINES[what.event];
+    if (!lines) return;
+    const vol = opts.volume ?? 0.7, line = pick(lines);
+    if (what.car && speechSynthesis.speaking && what.car !== 1) speechSynthesis.cancel(); // car calls are urgent
+    radioClick(vol);
+    later(140, () => {
+      const u = new SpeechSynthesisUtterance(line);
+      const v = voices.find((x) => /daniel|fred|alex|guy|david|mark|male/i.test(x.name)) || voices[0];
+      if (v) u.voice = v;
+      u.pitch = 0.8; u.rate = what.car ? 1.45 : 1.25; u.volume = Math.max(0, Math.min(1, vol));
+      u.onend = () => radioClick(vol * 0.8);
+      speechSynthesis.speak(u);
+    });
   },
   sound(name) { resume(); if (S[name]) S[name](); }, // for testing single sounds
   list() { return Object.keys(S); },

@@ -1,0 +1,130 @@
+// More original reactions: overtakes and lost positions. Merged into CHAT_LINES without duplicates.
+(function (add) {
+  add('overtake', [
+    // pure hype
+    'LETS GOOO', 'LETS GOOOOOO', 'YESSIR', 'YESSSS', 'SHEEEESH', 'GET IN', 'GET IN THERE', 'GET IN THERE LAD', 'COME ON', 'COME ONNNN', 'WE MOVE',
+    'WE ARE SO BACK', 'WE BALL', 'HE BALLS', 'HE DID IT', 'HE ACTUALLY DID IT', 'NO WAY', 'NO WAYYY', 'NO SHOT', 'INSANE', 'CRAZY', 'MENTAL', 'UNREAL',
+    'ABSOLUTE CINEMA', 'PEAK', 'PEAK RACING', 'PEAK CONTENT', 'GOATED', 'GOATED MOVE', 'GOAT BEHAVIOUR', 'HIM', 'HE IS HIM', 'HE IS DEFINITELY HIM',
+    'THAT MAN IS HIM', 'HIM ENERGY', 'HIMOTHY', 'SEND IT', 'SENT IT', 'SENT AND DELIVERED', 'SIGNED SEALED DELIVERED', 'PACKAGE DELIVERED',
+    'NEXT', 'NEXT VICTIM', 'WHO IS NEXT', 'NEXT ONE PLEASE', 'ONE DOWN', 'ANOTHER ONE', 'AND ANOTHER ONE', 'COLLECTING CARS', 'CAR COLLECTOR',
+    'PICKING THEM OFF', 'ONE BY ONE', 'SNIPED', 'SNIPED HIM', 'DELETED', 'DELETED HIM', 'ERASED', 'REMOVED', 'UNINSTALLED HIM', 'CTRL ALT DELETE',
+    'COOKED', 'COOKED HIM', 'ATE HIM UP', 'ATE AND LEFT NO CRUMBS', 'NO CRUMBS', 'DEVOURED', 'FEASTED', 'MEAL', 'SNACK', 'APPETIZER', 'DESSERT',
+    // praise
+    'clean pass', 'textbook pass', 'beautiful pass', 'surgical', 'clinical', 'precise', 'perfectly timed', 'timing was perfect', 'patience paid off',
+    'he waited for the right moment', 'he set that up for laps', 'chess not checkers', 'big brain move', 'galaxy brain move', 'tactical genius',
+    'strategic masterpiece', 'he read him like a book', 'he knew exactly where to go', 'calculated', 'calculated risk', 'risk paid off', 'no risk no reward',
+    'brave move', 'bold move', 'gutsy', 'ballsy move', 'confident', 'commitment', 'full commitment', '100 percent commitment', 'zero hesitation',
+    'that was smooth', 'smooth like butter', 'smooth criminal of a pass', 'silky', 'buttery', 'elegant', 'graceful', 'artistic', 'poetry in motion',
+    'that belongs in a museum', 'frame that pass', 'put it on a poster', 'tattoo that pass', 'that pass will be on the highlights', 'highlight reel',
+    'clip of the day', 'clip of the week', 'clip of the year', 'move of the season', 'pass of the century', 'pass of the millennium', 'all time pass',
+    // describing the move
+    'up the inside', 'around the outside', 'around the outside!!', 'switchback!!', 'cutback!!', 'dummy move!!', 'faked him out', 'sold him the dummy',
+    'out of the slipstream', 'tow and go', 'drafted and passed', 'late braking king', 'outbraked him', 'outbraked into the corner', 'he braked later',
+    'better exit', 'better traction', 'better line', 'better car', 'better driver', 'better aura', 'better everything', 'superior racecraft',
+    'he had the run', 'he had the speed', 'he had the momentum', 'momentum king', 'he carried the speed', 'he used the kerb', 'he used the whole track',
+    'divebomb that stuck', 'divebomb but clean', 'legal divebomb', 'questionable but legal', 'borderline but legal', 'stewards: no further action',
+    'side by side and he won it', 'won the drag race', 'won the braking battle', 'won the duel', 'duel won', 'fight won', 'battle won', 'war won',
+    'he got him on the exit', 'he got him on the entry', 'he got him in the middle', 'he got him everywhere', 'he got him fair and square',
+    'pass on the straight', 'pass in the corner', 'pass in the chicane', 'pass at the hairpin', 'pass through the fast corner', 'pass of bravery',
+    // to the passed car
+    'bye bye', 'see ya', 'later loser (affectionate)', 'cya never', 'enjoy the view', 'enjoy his rear wing', 'mirrors are for checking him now',
+    'go home', 'stay behind', 'get back', 'move over', 'thank you for your service', 'it was nice knowing you', 'rest in peace', 'press F for him',
+    'he did not see that coming', 'he got caught napping', 'wake up bro', 'asleep at the wheel', 'that guy is shook', 'that guy is crying', 'unlucky mate',
+    'he left the door open', 'door was open', 'never leave the door open', 'he closed the door too late', 'locked the door after the robbery',
+    'the guy behind is next', 'the guy in front is shaking', 'everyone ahead is scared', 'the field is nervous', 'the leaders felt that',
+    // aura & meme
+    'aura +1000', 'aura +750', 'aura +9999', 'infinite aura', 'aura overflow', 'aura farming lap', 'aura gained', 'aura stolen from him', 'aura transfer complete',
+    'final boss move', 'boss move', 'main character move', 'protagonist energy', 'anime pass', 'that was an anime moment', 'the music changed',
+    'cue the epic music', 'the background music got louder', 'slow motion replay please', 'replay that 10 times', 'run it back', 'again again again',
+    'that was the plot', 'plot armour', 'he has plot armour', 'script', 'scripted', 'this is a movie', 'oscar for that pass', 'cinema', 'pure cinema',
+    // position
+    'up a place', 'gained one', 'gained one more', 'plus one', 'P up', 'climbing', 'climbing the order', 'moving up', 'going up', 'stairs', 'elevator up',
+    'rocket ship', 'to the moon', 'top 10 incoming', 'top 5 incoming', 'podium incoming', 'P1 incoming', 'the leader is next', 'chasing the podium',
+    'the comeback is on', 'comeback arc', 'comeback szn', 'from the back to the front', 'started last will finish first', 'dont call it a comeback',
+    // chat reactions
+    'chat is going crazy', 'chat erupted', 'chat lost it', 'chat screaming', 'chat speed doubled', 'the chat cannot handle this', 'everyone type W',
+    'W W W W W', 'WWWWW', 'WWWWWWWWWW', 'W in the chat', 'massive W', 'gigantic W', 'W pass', 'W driver', 'W moment', 'W race',
+    'clip it clip it', 'someone clip that', 'clipped', 'clip saved', 'uploading the clip', 'sending this to my friends', 'my friends need to see this',
+    'I screamed', 'I jumped out of my chair', 'I spilled my drink', 'my neighbour heard me', 'my cat ran away', 'my dog barked', 'my mom came to check on me',
+    'goosebumps', 'chills', 'shivers', 'I have chills', 'my hair stood up', 'my heart', 'my heart rate', 'I needed that', 'I felt that', 'I live for this',
+    'this is why I watch', 'this is why I stay up late', 'worth staying up for', 'worth the wait', 'worth every second', 'best moment of the stream',
+    // more variety
+    'he made it look easy', 'easy money', 'too easy', 'light work', 'no effort', 'effortless', 'like a hot knife through butter', 'like he was standing still',
+    'like the other guy was parked', 'did the other guy stop?', 'the other guy is in practice mode', 'the other guy brought a shopping cart',
+    'he did that with one hand', 'he did that while reading chat', 'he did that without looking', 'he did that blindfolded', 'he did that on hard mode',
+    'respect the pass', 'respect the driver', 'respect the move', 'respect earned', 'respect given', 'respect returned', 'mutual respect', 'clean racing respect',
+    'racing done right', 'proper racing', 'hard but fair', 'fair and square', 'clean and quick', 'quick and clean', 'quick but clean', 'clean but quick',
+    'and he is through', 'and he is past', 'and he is ahead', 'and he is gone', 'and that is the move', 'and that is how you do it', 'and the crowd goes wild',
+    'the crowd goes wild', 'the stadium is shaking', 'the grandstand is on its feet', 'standing ovation', 'applause', 'round of applause', 'take a bow',
+    'masterclass', 'driving lesson', 'school is in session', 'class dismissed', 'teacher mode', 'professor of overtaking', 'PhD in passing', 'graduated',
+    'he is learning', 'he has learned', 'he is evolving', 'evolution complete', 'pokemon evolution sound', 'level up', 'skill unlocked', 'new ability: overtake',
+    'that pass deleted his iRating', 'that pass added to his iRating', 'irating going up', 'safety rating intact', 'clean and fast', 'the perfect pass',
+    'scenes', 'absolute scenes', 'wild scenes', 'unbelievable scenes', 'what scenes', 'scenes in the chat', 'scenes everywhere',
+    'he is on a mission', 'mission accepted', 'mission complete', 'target acquired', 'target eliminated', 'locked on', 'heat seeking missile',
+    'torpedo', 'missile', 'rocket', 'bullet', 'lightning', 'thunder', 'storm', 'hurricane', 'tornado', 'earthquake', 'tsunami of speed',
+    'speed demon', 'speed king', 'speed god', 'speed machine', 'speedster', 'speed racer', 'speed run', 'need for speed', 'speed is key',
+    'the car is flying', 'he is flying', 'wings unlocked', 'takeoff', 'airborne (not literally)', 'cruising', 'zooming', 'blasting', 'blazing',
+  ]);
+  add('overtake', [
+    'the overtake we needed', 'the overtake we deserved', 'the overtake of my dreams', 'I have been waiting for this', 'finally an overtake', 'about time',
+    'it took him 10 laps but he did it', 'persistence pays', 'never give up and you get this', 'the grind paid off', 'hard work pays', 'the practice paid off',
+    'his coach is proud', 'his mom is proud', 'his cat is proud', 'chat is proud', 'we are proud', 'proud chat moment', 'emotional pass',
+    'that guy will remember this', 'that guy will have nightmares', 'that guy will be telling his friends', 'that guy is writing a protest', 'no protest needed',
+    'stewards approved', 'race control approved', 'certified clean', 'certified legal', 'certified banger pass', 'certified fresh', 'certified W',
+    'another notch on the belt', 'another scalp', 'trophy collection growing', 'add him to the list', 'the list grows', 'victims list updated',
+    'the hunter becomes the hunted (for the other guy)', 'predator mode', 'apex predator', 'shark mode', 'he smelled blood', 'he sensed weakness',
+    'he pounced', 'he struck', 'he attacked', 'attack attack attack', 'full attack mode', 'attack mode engaged', 'push push push', 'keep pushing',
+  ]);
+  add('lostPosition', [
+    // pain
+    'nooooo', 'NOOOO', 'NOOOOOO', 'no no no', 'NO NO NO', 'why', 'WHY', 'whyyyy', 'but why', 'how', 'HOW', 'how did that happen', 'what just happened',
+    'pain', 'PAIN', 'so much pain', 'unbearable', 'cannot watch', 'I cant watch', 'covering my eyes', 'looking away', 'it hurts', 'that hurts',
+    'ouch', 'OUCH', 'oof', 'OOF', 'big oof', 'mega oof', 'yikes', 'YIKES', 'oh no', 'oh noooo', 'oh dear', 'oh boy', 'oh brother', 'not like this',
+    'it is so over', 'it is over', 'we are cooked', 'we are done', 'pack it up', 'gg', 'ggs', 'it was fun while it lasted', 'the dream is dead',
+    // describing
+    'he got passed', 'got overtaken', 'got done', 'got done up the inside', 'got done around the outside', 'got switchbacked', 'got dummied', 'got outbraked',
+    'got outdragged', 'got outsmarted', 'got outdriven', 'got out everything', 'got mugged', 'got robbed', 'daylight robbery', 'highway robbery',
+    'he left the door open', 'door wide open', 'the door was open and he walked in', 'defence was weak', 'no defence', 'defence? never heard of it',
+    'he braked too early', 'he braked too late', 'bad exit', 'terrible exit', 'slow exit', 'missed the apex', 'went wide', 'too wide', 'way too wide',
+    'tyres gave up', 'no grip', 'no traction', 'no speed', 'no momentum', 'no plan', 'no luck', 'no aura', 'no anything', 'nothing left',
+    'the car is too slow', 'the car is not fast enough', 'the car betrayed him', 'the tyres betrayed him', 'the brakes betrayed him', 'everyone betrayed him',
+    'betrayal', 'BETRAYAL', 'betrayed', 'backstabbed', 'stabbed in the back', 'et tu', 'the betrayal arc', 'trust nobody', 'trust issues unlocked',
+    // to the passing car
+    'who does he think he is', 'the audacity', 'how dare he', 'the nerve', 'disrespectful', 'rude', 'so rude', 'mean', 'that was mean', 'he is mean',
+    'that guy is fast though', 'fair enough', 'that was a clean pass to be fair', 'respect to that guy', 'good move by him', 'cant even be mad',
+    'okay that was a good pass', 'deserved', 'well deserved', 'earned it', 'fair play', 'fair fight', 'lost fair and square', 'nothing he could do',
+    'that guy is on another planet', 'that guy is an alien', 'that guy is a robot', 'that guy is a pro', 'that guy has aura', 'that guy is HIM',
+    'we hate that guy now', 'new rival', 'enemy number one', 'revenge time', 'we want revenge', 'he will get him back', 'payback is coming',
+    'get him back', 'get back at him', 'repass him', 'retake it', 'take it back', 'take back what is yours', 'reclaim the position',
+    // aura & meme
+    'aura -500', 'aura -1000', 'aura deleted', 'aura gone', 'aura stolen', 'aura bankrupt', 'aura in the red', 'aura crisis', 'aura emergency',
+    'npc moment', 'npc behaviour', 'background character moment', 'side character arc', 'lost his main character status', 'demoted to extra',
+    'plot armour expired', 'the script changed', 'not in the script', 'the writers hate him', 'the writers are cruel', 'the villain wins this one',
+    'villain arc unlocked', 'redemption arc incoming', 'this is the setup for the comeback', 'trust the process', 'it is part of the plan', 'all part of the plan',
+    'strategic retreat', 'tactical position loss', 'he let him by on purpose (cope)', 'cope', 'copium', 'copium levels rising', 'hopium', 'pure copium',
+    'he is saving tyres (cope)', 'he is saving fuel (cope)', 'he is lulling him into a false sense of security', 'he is playing 4D chess', 'galaxy brain loss',
+    // position
+    'down a place', 'lost one', 'minus one', 'P down', 'going down', 'falling', 'sliding back', 'slipping', 'dropping', 'elevator down', 'stairs down',
+    'going backwards', 'reverse gear', 'moonwalking down the order', 'freefall', 'sinking', 'titanic', 'iceberg', 'the ship is sinking', 'abandon ship',
+    'out of the top 10', 'out of the podium', 'out of the points', 'there goes the podium', 'there goes the win', 'there goes the top 5', 'there goes my bet',
+    'my bet is ruined', 'I lost 1000 aura on that', 'my prediction failed', 'chat predictions ruined', 'bingo card ruined',
+    // chat
+    'chat is sad', 'chat is crying', 'chat went quiet', 'silence in the chat', 'moment of silence', 'chat is in mourning', 'chat needs a hug',
+    'L', 'L L L', 'LLLLL', 'massive L', 'huge L', 'L moment', 'L pass', 'L luck', 'L tyres', 'L car', 'take the L', 'he took the L', 'accept the L',
+    'unlucky', 'so unlucky', 'bad luck', 'cursed', 'this race is cursed', 'he is cursed', 'the car is cursed', 'the track is cursed', 'curse of the chat',
+    'chat jinxed it', 'someone jinxed it', 'who said he was doing well', 'never say he is doing well', 'I jinxed it sorry', 'my fault', 'blame chat',
+    // encouragement
+    'its okay', 'its fine', 'still a long race', 'plenty of laps left', 'he can get it back', 'he will get it back', 'keep going', 'head up', 'chin up',
+    'dont give up', 'never give up', 'stay calm', 'stay focused', 'regroup', 'reset', 'deep breath', 'shake it off', 'next lap', 'next corner',
+    'one position is nothing', 'just one position', 'its just one car', 'it happens', 'happens to the best', 'even pros lose places', 'racing is racing',
+    'we still believe', 'chat believes in you', 'we got you', 'we love you anyway', 'love you still', 'proud of you anyway', 'unconditional support',
+    // more pain variations
+    'my heart broke', 'my soul left', 'I need a moment', 'give me a second', 'processing', 'still processing', 'I am not okay', 'emotional damage',
+    'this is a tragedy', 'this is a horror movie', 'this is a sad movie', 'sad violin', 'sad trombone', 'wah wah wah', 'cue the sad music', 'rain on the window',
+    'he will think about this in the shower', 'he will dream about this', 'this will haunt him', 'flashbacks', 'trauma', 'core memory unlocked (bad)',
+    'the replay is painful', 'dont show the replay', 'show the replay (I want to suffer)', 'slow mo of the pain', 'frame by frame of the pain',
+    'he got passed by a slower car', 'he got passed by a rookie', 'he got passed by his nemesis', 'he got passed by the guy he passed earlier', 'karma',
+    'karma is real', 'instant karma', 'what goes around comes around', 'the circle of racing', 'circle of life', 'balance restored', 'universe balancing',
+    'and he is gone', 'and he is past', 'and he is behind now', 'and that is that', 'and so it goes', 'and the dream fades', 'and the crowd goes mild',
+  ]);
+})((k, arr) => { window.CHAT_LINES[k] = Array.from(new Set([...(window.CHAT_LINES[k] || []), ...arr])); });

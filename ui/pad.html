@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>controllers</title></head>
+<body>
+<script>
+  // Hidden helper page: watches wheel / button-box buttons that are bound to actions and reports presses.
+  // It only exists while at least one action has a button. Reading a controller does not take the
+  // button away from iRacing – pick a button that does nothing in the sim.
+  let padBindings = {};
+  const wasDown = {};
+  window.setPadBindings = (b) => { padBindings = b || {}; };
+  setInterval(() => {
+    const actions = Object.keys(padBindings);
+    if (!actions.length || !navigator.getGamepads) return;
+    const pads = [...navigator.getGamepads()].filter(Boolean);
+    for (const action of actions) {
+      const b = padBindings[action];
+      if (!b) continue;
+      const down = pads.some((p) => p.id === b.id && p.buttons[b.index] && p.buttons[b.index].pressed);
+      if (down && !wasDown[action]) window.overlay && window.overlay.padAction(action);
+      wasDown[action] = down;
+    }
+  }, 30);
+</script>
+</body>
+</html>

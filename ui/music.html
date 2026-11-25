@@ -1,0 +1,207 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>now playing</title>
+<style>
+  /* Now Playing: three layouts (card, compact, vinyl) in both looks (Serious below, Meme further down). */
+  :root { --bg: var(--t-panel, #1b1b24); --txt: var(--t-text, #eee); --mut: var(--t-muted, #9a9ab0); --acc: var(--t-accent, #e5362b); --line: var(--t-border, #2e2e3d);
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--txt); font: 14px var(--font); user-select: none; }
+  #np { height: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 14px; padding: 12px 14px; position: relative; }
+  #artWrap { position: relative; flex: none; width: min(96px, calc(100vh - 24px)); height: min(96px, calc(100vh - 24px)); }
+  #art, #ph { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
+  #ph { display: grid; place-items: center; font: 700 30px var(--font); color: #fff; }
+  #meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  #label { font-size: 11px; color: var(--mut); text-transform: uppercase; letter-spacing: .08em; display: flex; align-items: center; gap: 6px; }
+  #label .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mut); }
+  body.playing #label .dot { background: #2ecc71; }
+  #titleBox { overflow: hidden; white-space: nowrap; }
+  #title { display: inline-block; font-weight: 700; font-size: 17px; }
+  #titleBox.scroll #title { padding-right: 40px; animation: marquee var(--dur, 10s) linear infinite; }
+  @keyframes marquee { 0%, 12% { transform: translateX(0); } 88%, 100% { transform: translateX(var(--shift, -100px)); } }
+  #artist { color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #prog { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--mut); font-variant-numeric: tabular-nums; margin-top: 4px; }
+  #bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 2px; transition: width .9s linear; }
+  #ctl { display: flex; gap: 6px; margin-top: 6px; }
+  #ctl button { cursor: pointer; display: grid; place-items: center; width: 30px; height: 26px; border: 1px solid var(--line); border-radius: 7px; background: transparent; color: var(--txt); padding: 0; }
+  #ctl button:hover { border-color: var(--acc); }
+  #ctl svg { width: 14px; height: 14px; fill: currentColor; }
+  #viz { margin-left: auto; height: 16px; display: flex; align-items: flex-end; gap: 2px; opacity: .9; }
+  #viz i { width: 4px; height: 15%; background: var(--acc); border-radius: 1px; transition: height .12s ease-out; }
+  @media (max-height: 118px) { #ctl { display: none; } }
+  @media (max-height: 84px) { #label { display: none; } }
+  #idle { display: none; position: absolute; inset: 0; place-items: center; text-align: center; color: var(--mut); padding: 10px; font-size: 13px; }
+  body.none #np > *:not(#idle) { visibility: hidden; }
+  body.none #idle { display: grid; }
+  body.none.blank #idle { display: none; }
+  body.none.blank { background: transparent; }
+
+  /* options */
+  body.no-art #artWrap, body.no-progress #prog, body.no-controls #ctl, body.no-viz #viz { display: none; }
+  body.spin #art, body.spin #ph { border-radius: 50%; animation: spin 6s linear infinite; animation-play-state: paused; }
+  body.spin.playing #art, body.spin.playing #ph { animation-play-state: running; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* compact: one slim strip */
+  body.layout-compact #np { padding: 6px 10px; gap: 10px; }
+  body.layout-compact #artWrap { width: 40px; height: 40px; }
+  body.layout-compact #art, body.layout-compact #ph { border-radius: 6px; font-size: 16px; }
+  body.layout-compact #label, body.layout-compact #ctl, body.layout-compact #viz { display: none; }
+  body.layout-compact #meta { gap: 1px; }
+  body.layout-compact #title { font-size: 14px; }
+  body.layout-compact #artist { font-size: 12px; }
+  body.layout-compact #prog { margin-top: 2px; font-size: 0; }
+  body.layout-compact #bar { height: 3px; }
+
+  /* vinyl: a big spinning record with the cover as its label */
+  body.layout-vinyl #np { flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
+  body.layout-vinyl #artWrap { width: min(62vw, 48vh); height: min(62vw, 48vh); border-radius: 50%;
+    background: repeating-radial-gradient(circle, #111 0 2px, #1d1d1d 2px 4px); box-shadow: 0 0 0 3px #000, 0 6px 18px rgba(0,0,0,.5);
+    animation: spin 4s linear infinite; animation-play-state: paused; }
+  body.layout-vinyl.playing #artWrap { animation-play-state: running; }
+  body.layout-vinyl #art, body.layout-vinyl #ph { inset: 30%; width: 40%; height: 40%; border-radius: 50%; animation: none; }
+  body.layout-vinyl #artWrap::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #000; }
+  body.layout-vinyl #meta { width: 100%; align-items: center; }
+  body.layout-vinyl #prog { width: 90%; }
+  body.layout-vinyl #viz { margin-left: 8px; }
+  body.layout-vinyl #label { justify-content: center; white-space: nowrap; }
+  body.layout-vinyl #np { gap: 6px; }
+
+  /* ===== Meme look: drawn in a paint program ===== */
+  html[data-style=paint] { --font: var(--paint, "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive); }
+  html[data-style=paint] body { background: #fff; color: #000; }
+  html[data-style=paint] #np { border: 3px solid #000; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; margin: 3px; height: calc(100% - 6px); }
+  html[data-style=paint] #label { color: #000; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 700; }
+  html[data-style=paint] #title { background: linear-gradient(transparent 50%, #ff0 50% 92%, transparent 92%); padding: 0 4px; }
+  html[data-style=paint] #titleBox.scroll #title { padding-right: 40px; }
+  html[data-style=paint] #artist, html[data-style=paint] #prog { color: #333; }
+  html[data-style=paint] #art, html[data-style=paint] #ph { border: 3px solid #000; border-radius: 52% 44% 56% 46% / 48% 56% 44% 52%; box-sizing: border-box; }
+  html[data-style=paint] #bar { height: 8px; border: 2px solid #000; border-radius: 10px 3px 12px 4px; background: #fff; }
+  html[data-style=paint] #bar i { background: #f00; border-radius: 0; }
+  html[data-style=paint] #ctl button { border: 2.5px solid #000; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; color: #000; background: #fff; box-shadow: 2px 2px 0 #000; }
+  html[data-style=paint] #ctl button:hover { background: #ff0; }
+  html[data-style=paint] #viz i { background: #000; border-radius: 0; }
+  html[data-style=paint] #viz i:nth-child(3n+1) { background: #f00; } html[data-style=paint] #viz i:nth-child(3n+2) { background: #00f; }
+  html[data-style=paint] #idle { color: #000; }
+  html[data-style=paint] body.layout-vinyl #artWrap { border: 0; }
+</style>
+<script src="themes.js"></script>
+</head>
+<body class="none layout-card">
+  <div id="np">
+    <div id="artWrap"><div id="ph"></div><img id="art" alt=""></div>
+    <div id="meta">
+      <div id="label"><span class="dot"></span><span id="labelText">Now playing</span><div id="viz"></div></div>
+      <div id="titleBox"><span id="title"></span></div>
+      <div id="artist"></div>
+      <div id="prog"><span id="cur">0:00</span><div id="bar"><i></i></div><span id="dur">0:00</span></div>
+      <div id="ctl">
+        <button data-c="prev" title="Previous"><svg viewBox="0 0 16 16"><rect x="2" y="3" width="2" height="10"/><path d="M14 3v10L5 8z"/></svg></button>
+        <button data-c="toggle" title="Play / pause" id="pp"></button>
+        <button data-c="next" title="Next"><svg viewBox="0 0 16 16"><rect x="12" y="3" width="2" height="10"/><path d="M2 3v10l9-5z"/></svg></button>
+      </div>
+    </div>
+    <div id="idle">Nothing playing – start some music in Spotify</div>
+  </div>
+<script>
+  const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+  const PLAY = '<svg viewBox="0 0 16 16"><path d="M4 2v12l10-6z"/></svg>', PAUSE = '<svg viewBox="0 0 16 16"><rect x="3" y="2" width="4" height="12"/><rect x="9" y="2" width="4" height="12"/></svg>';
+  const obs = !!q.get('sse');
+  for (let i = 0; i < 14; i++) $('viz').appendChild(document.createElement('i'));
+  let m = { none: true }, shownArt = null, lastAt = 0;
+
+  // ---- options (from the window settings) ----
+  let opts = { layout: 'card', art: true, progress: true, controls: true, visualizer: true, spin: false, idle: 'message' };
+  window.setOptions = (o) => {
+    opts = { ...opts, ...(o || {}) };
+    const b = document.body.classList;
+    for (const c of [...b]) if (c.startsWith('layout-')) b.remove(c);
+    b.add('layout-' + (opts.layout || 'card'));
+    b.toggle('no-art', !opts.art); b.toggle('no-progress', !opts.progress); b.toggle('no-controls', !opts.controls || obs);
+    b.toggle('no-viz', !opts.visualizer); b.toggle('spin', !!opts.spin); b.toggle('blank', opts.idle === 'blank');
+    fitTitle();
+  };
+  try { setOptions(JSON.parse(q.get('opts') || '{}')); } catch {}
+
+  // ---- cover art: the real one, or a generated one from the title ----
+  function placeholder(title) {
+    let h = 0; for (const ch of String(title || '?')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const a = h % 360, b = (a + 60 + (h >> 8) % 120) % 360;
+    $('ph').style.background = `linear-gradient(135deg, hsl(${a} 75% 50%), hsl(${b} 75% 38%))`;
+    $('ph').textContent = (String(title || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+  }
+  window.onArt = (url) => {
+    shownArt = url || null;
+    const img = $('art');
+    if (shownArt) { img.style.display = ''; img.src = shownArt; img.onerror = () => { img.style.display = 'none'; }; } else { img.removeAttribute('src'); img.style.display = 'none'; }
+  };
+
+  // ---- track info ----
+  const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function fitTitle() {
+    const box = $('titleBox'), t = $('title');
+    box.classList.remove('scroll');
+    requestAnimationFrame(() => {
+      const over = t.scrollWidth - box.clientWidth;
+      if (over > 4) { box.classList.add('scroll'); box.style.setProperty('--shift', `-${over + 40}px`); box.style.setProperty('--dur', `${Math.max(6, (over + 40) / 18)}s`); }
+    });
+  }
+  window.onMedia = (next) => {
+    const trackChanged = !m || m.title !== next.title || m.artist !== next.artist;
+    m = next || { none: true }; lastAt = Date.now();
+    document.body.classList.toggle('none', !!m.none);
+    document.body.classList.toggle('playing', !m.none && !!m.playing);
+    if (m.none) return;
+    if (trackChanged) {
+      $('title').textContent = m.title || 'Unknown song';
+      $('artist').textContent = [m.artist, m.album && m.album !== m.title ? m.album : ''].filter(Boolean).join(' · ');
+      placeholder(m.title);
+      fitTitle();
+    }
+    if ('art' in m) onArt(m.art);
+    $('labelText').textContent = m.fake ? 'Now playing (test song)' : m.playing ? 'Now playing' : 'Paused';
+    $('pp').innerHTML = m.playing ? PAUSE : PLAY;
+    tick();
+  };
+  function tick() {
+    if (m.none) return;
+    const pos = Math.min(m.duration || 0, (m.position || 0) + (m.playing ? (Date.now() - lastAt) / 1000 : 0));
+    $('cur').textContent = fmt(pos); $('dur').textContent = m.duration ? fmt(m.duration) : '–:––';
+    $('bar').firstElementChild.style.width = m.duration ? `${Math.min(100, (pos / m.duration) * 100)}%` : '0%';
+  }
+  setInterval(tick, 1000);
+
+  // ---- fake visualizer (Spotify's audio isn't readable, so it dances to an imaginary beat) ----
+  let beat = 0;
+  setInterval(() => {
+    const bars = $('viz').children, on = !m.none && m.playing && opts.visualizer;
+    beat = (beat + 1) % 8;
+    for (let i = 0; i < bars.length; i++) {
+      const level = on ? 0.15 + Math.random() * 0.6 + (beat % 4 === 0 ? 0.25 : 0) * Math.sin((i / bars.length) * Math.PI) : 0.15;
+      bars[i].style.height = `${Math.round(Math.min(1, level) * 100)}%`;
+    }
+  }, 120);
+
+  // ---- controls (clickable in edit mode) ----
+  $('ctl').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-c]');
+    if (b && window.music) window.music.command(b.dataset.c);
+  });
+  window.onMedia(m);
+
+  // ---- OBS browser source: updates come from the app's local server ----
+  if (obs) {
+    try { if (q.get('style')) applyBrStyle(q.get('style')); if (q.get('font')) applyBrFont(q.get('font')); if (q.get('app')) applyBrTheme('app', q.get('app')); } catch {}
+    const es = new EventSource('/events');
+    es.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.kind === 'media') window.onMedia(d.media);
+      if (d.kind === 'musicOptions' && d.id === q.get('id')) setOptions(d.opts);
+      if (d.kind === 'theme') { if (d.style) applyBrStyle(d.style); if (d.font) applyBrFont(d.font); if (d.app) applyBrTheme('app', d.app); }
+    };
+  }
+</script>
+</body>
+</html>

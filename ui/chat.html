@@ -9,20 +9,70 @@
     font: var(--t-size, 13px)/1.35 var(--t-font, system-ui, "Segoe UI", sans-serif); }
   #head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--t-head, #17171f);
     border-bottom: 1px solid var(--t-border, #26263a); font-weight: 700; white-space: nowrap; flex: none; }
-  .live { background: var(--t-live, #e5362b); color: #fff; border-radius: 4px; padding: 1px 6px; font-size: .85em; letter-spacing: .04em; }
+  .live { background: var(--t-live, #e5362b); color: #fff; padding: 1px 7px; font-size: .8em; font-style: italic; font-weight: 900; letter-spacing: .08em; }
   #viewers { margin-left: auto; opacity: .85; font-weight: 600; font-variant-numeric: tabular-nums; }
   #list { flex: 1; min-height: 0; overflow: hidden; padding: 6px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
   .msg { padding: 2px 0; overflow-wrap: anywhere; animation: in .18s ease-out; }
   .msg .u { font-weight: 700; }
-  .msg .b { margin-right: 3px; }
+  .msg .b { margin-right: 5px; padding: 0 4px; font-size: .7em; font-weight: 800; letter-spacing: .06em; vertical-align: 1px;
+    border: 1px solid currentColor; opacity: .75; }
   .msg .at { color: var(--t-at, #9ab4ff); font-weight: 600; }
   .msg.sys { margin: 4px -10px; padding: 4px 10px 4px 8px; background: var(--t-sys, rgba(229,54,43,.18));
-    border-left: 3px solid var(--t-sysline, #e5362b); font-weight: 700; }
+    border-left: 3px solid var(--t-sysline, #e5362b); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: .03em; }
   .msg.sys.good { background: var(--t-good, rgba(70,200,120,.16)); border-left-color: var(--t-goodline, #46c878); }
   .msg.sys.yellow { background: var(--t-warn, rgba(255,210,63,.16)); border-left-color: var(--t-warnline, #ffd23f); }
   @keyframes in { from { transform: translateY(8px); opacity: 0; } }
+
+  /* ---- platform look-alike layouts (chosen by the chat theme) ---- */
+  html[data-layout] #head { justify-content: center; height: 50px; box-sizing: border-box; padding: 0 20px; font-weight: 600; }
+  html[data-layout] .live, html[data-layout] #viewers { display: none; }
+  html[data-layout=twitch] #head { text-transform: uppercase; font-size: 13px; letter-spacing: .01em; }
+  html[data-layout=kick] #head { font-size: 15px; font-weight: 700; }
+  html[data-layout] #list { padding: 6px 0 10px; }
+  html[data-layout] .msg { animation: none; }
+  html[data-layout=twitch] .msg { padding: 5px 20px; line-height: 20px; }
+  html[data-layout=kick] .msg { padding: 4px 12px; margin: 0 4px; line-height: 1.55; }
+  html[data-layout] .msg .u { font-weight: 700; }
+  html[data-layout] .msg .at { color: var(--t-at); font-weight: 700; }
+  html[data-layout] .msg.sys { margin: 6px 0; padding: 8px 20px 8px 16px; border-left-width: 4px; font-weight: 600; font-style: normal; text-transform: none; letter-spacing: 0; }
+  html[data-layout=kick] .msg.sys { margin: 6px 8px; padding: 8px 12px; border-left-width: 3px; border-radius: 6px; }
+  html[data-layout] .msg .b { position: relative; top: -1px; display: inline-block; width: 18px; height: 18px; margin-right: 4px; padding: 0; vertical-align: middle;
+    font-size: 0; border: 0; opacity: 1; border-radius: 3px; background: var(--bd, #6b6b75); }
+  html[data-layout=kick] .msg .b { width: 16px; height: 16px; border-radius: 4px; }
+  html[data-layout] .msg .b::after { content: ''; position: absolute; inset: 3px; background: var(--bg2, #fff); clip-path: var(--bs, circle(42%)); }
+  html[data-layout] .msg .b[data-k=SUB] { --bd: var(--t-sub); --bs: polygon(50% 0, 63% 35%, 100% 38%, 71% 60%, 81% 100%, 50% 78%, 19% 100%, 29% 60%, 0 38%, 37% 35%); }
+  html[data-layout] .msg .b[data-k=VIP] { --bd: #e005b9; --bs: polygon(50% 5%, 100% 40%, 50% 100%, 0 40%); }
+  html[data-layout] .msg .b[data-k=MOD] { --bd: #00ad03; --bs: polygon(72% 0, 100% 0, 100% 28%, 45% 80%, 55% 92%, 45% 100%, 0 55%, 8% 45%, 20% 55%); }
+  html[data-layout] .msg .b[data-k=PIT] { --bd: #1f69ff; --bs: polygon(0 0, 100% 0, 100% 100%, 70% 100%, 70% 40%, 30% 40%, 30% 100%, 0 100%); }
+  html[data-layout] .msg .b[data-k=OG] { --bd: #ff8c00; --bs: circle(40%); }
+  html[data-layout] .msg .b[data-k=P1] { --bd: #e6b400; --bs: polygon(0 25%, 25% 55%, 50% 10%, 75% 55%, 100% 25%, 88% 90%, 12% 90%); }
+  html[data-layout=kick] .msg .b[data-k=SUB] { --bg2: #0b0e0f; }
+  html[data-layout=kick] .msg .b[data-k=VIP] { --bd: #ffbd00; --bg2: #0b0e0f; --bs: polygon(0 25%, 25% 55%, 50% 10%, 75% 55%, 100% 25%, 88% 90%, 12% 90%); }
+  html[data-layout=kick] .msg .b[data-k=MOD] { --bd: #00c83c; }
+  .msg .av { display: none; }
+  /* YouTube: round avatars, grey names without a colon, race updates as Super Chat cards */
+  html[data-layout=youtube] #head { justify-content: flex-start; height: 48px; padding: 0 24px; font-size: 16px; font-weight: 400; }
+  html[data-layout=youtube] #title::after { content: ' \25BE'; font-size: 13px; opacity: .8; }
+  html[data-layout=youtube] #list { padding: 8px 0; }
+  html[data-layout=youtube] .msg { position: relative; min-height: 24px; padding: 4px 24px 4px 64px; line-height: 1.5; }
+  html[data-layout=youtube] .msg .av { display: block; position: absolute; left: 24px; top: 4px; width: 24px; height: 24px; border-radius: 50%;
+    color: #fff; font: 500 12px/24px var(--t-font); text-align: center; }
+  html[data-layout=youtube] .msg .u { color: var(--t-author) !important; font-weight: 500; margin-right: 8px; }
+  html[data-layout=youtube] .msg .c, html[data-layout=youtube] .msg .b { display: none; }
+  html[data-layout=youtube] .msg .at { font-weight: 500; }
+  html[data-layout=youtube] .msg:has(.b[data-k=MOD]) .u { color: #5e84f1 !important; }
+  html[data-layout=youtube] .msg:has(.b[data-k=MOD]) .u::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 4px; vertical-align: -1px;
+    background: #5e84f1; clip-path: polygon(72% 0, 100% 0, 100% 28%, 45% 80%, 55% 92%, 45% 100%, 0 55%, 8% 45%, 20% 55%); }
+  html[data-layout=youtube] .msg:has(.b[data-k=SUB]) .u, html[data-layout=youtube] .msg:has(.b[data-k=OG]) .u { color: #2ba640 !important; }
+  html[data-layout=youtube] .msg:has(.b[data-k=SUB]) .u::after, html[data-layout=youtube] .msg:has(.b[data-k=OG]) .u::after { content: ''; display: inline-block;
+    width: 13px; height: 13px; margin-left: 4px; vertical-align: -2px; border-radius: 3px; background: #2ba640; }
+  html[data-layout=youtube] .msg.sys { margin: 8px 24px; padding: 0 16px 9px; border: 0; border-radius: 4px; overflow: hidden; color: #fff;
+    font-weight: 400; font-style: normal; text-transform: none; letter-spacing: 0; background: linear-gradient(#d00000 0 30px, #e62117 30px); }
+  html[data-layout=youtube] .msg.sys::before { content: 'Race control'; display: block; line-height: 30px; margin-bottom: 7px; font-size: 13px; font-weight: 500; opacity: .9; }
+  html[data-layout=youtube] .msg.sys.good { background: linear-gradient(#00bfa5 0 30px, #1de9b6 30px); color: rgba(0, 0, 0, .87); }
+  html[data-layout=youtube] .msg.sys.yellow { background: linear-gradient(#ffb300 0 30px, #ffca28 30px); color: rgba(0, 0, 0, .87); }
 </style>
-<script src="themes.js"></script></style>
+<script src="themes.js"></script>
 <script src="chat-lines.js"></script>
 <script src="chat-lines-2.js"></script>
 <script src="chat-lines-3.js"></script>
@@ -31,9 +81,19 @@
 <script src="chat-lines-6.js"></script>
 <script src="chat-lines-7.js"></script>
 <script src="chat-lines-8.js"></script>
+<script src="chat-lines-9.js"></script>
+<script src="chat-lines-10.js"></script>
+<script src="chat-lines-11.js"></script>
+<script src="chat-lines-12.js"></script>
+<script src="chat-lines-13.js"></script>
+<script src="chat-lines-14.js"></script>
+<script src="chat-lines-15.js"></script>
+<script src="chat-lines-16.js"></script>
+<script src="chat-lines-17.js"></script>
+<script src="chat-lines-18.js"></script>
 </head>
 <body>
-  <div id="head"><span class="live">LIVE</span><span>Chat</span><span id="viewers"></span></div>
+  <div id="head"><span class="live">LIVE</span><span id="title">Chat</span><span id="viewers"></span></div>
   <div id="list"></div>
 <script>
 // A fake live chat full of (original) brainrot. ~5,000 hand-written lines, a sentence generator
@@ -41,6 +101,7 @@
 // Every list is shuffled like a deck, so a line only comes back after the rest have been used.
 const L = window.CHAT_LINES, G = window.CHAT_GEN;
 L.spam = L.spam || [];
+let nowPlaying = null; // the song that's playing (set by onMusic below)
 
 // Audience size sets the chat speed, the mix of messages and how many different people talk.
 let size = Number(new URLSearchParams(location.search).get('viewers')) || 1000;
@@ -81,9 +142,18 @@ const B = ['goblin', 'gremlin', 'enjoyer', 'merchant', 'bandit', 'lord', 'npc', 
   'pigeon', 'frog', 'cabbage', 'toaster', 'muffin', 'walrus', 'otter', 'penguin', 'llama', 'spaghetti', 'nugget'];
 // Theme: colours come from themes.js; usernames use the theme's name palette.
 let namePalette = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac', '#63e6be', '#ff8787', '#74c0fc', '#e599f7'];
-window.setChatTheme = (id) => { const t = window.applyBrTheme && applyBrTheme('chat', id); if (t && t.names) namePalette = t.names; };
+window.setChatTheme = (id) => {
+  const t = window.applyBrTheme && applyBrTheme('chat', id);
+  if (!t) return;
+  if (t.names) namePalette = t.names;
+  // Platform look-alike themes also change the layout (header, spacing, badges).
+  if (t.layout) document.documentElement.dataset.layout = t.layout; else delete document.documentElement.dataset.layout;
+  document.getElementById('title').textContent = t.title || 'Chat';
+  for (const n of document.querySelectorAll('.msg .u[data-ci]')) n.style.color = namePalette[n.dataset.ci % namePalette.length];
+  for (const n of document.querySelectorAll('.msg .av[data-ci]')) n.style.background = namePalette[n.dataset.ci % namePalette.length];
+};
 setChatTheme(new URLSearchParams(location.search).get('theme') || 'dark');
-const BADGES = ['', '', '', '', '', '🏁', '💎', '🔧', '⭐', '🛞', '👑', '🎮', '🍿'];
+const BADGES = ['', '', '', '', '', '', 'SUB', 'SUB', 'VIP', 'MOD', 'PIT', 'OG', 'P1'];
 const STYLES = ['normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'caps', 'lower', 'emoji', 'stretch', 'typo', 'excited', 'lower', 'emoji'];
 function makeUser() {
   return { name: `${pick(A)}_${pick(B)}${chance(0.55) ? rnd(9999) : ''}`, ci: rnd(1000), badge: pick(BADGES), style: pick(STYLES), talk: 0.3 + Math.random() };
@@ -146,6 +216,7 @@ function spamLine() {
   return emoteSpam();
 }
 function ambientLine() {
+  if (nowPlaying && chance(0.035)) return musicLine('songVibe');   // now and then someone mentions the music
   const [hand, gen, reply] = tier().mix, r = Math.random();
   if (r < hand) return draw('ambient', L.ambient);
   if (r < gen) return sentence();
@@ -164,9 +235,11 @@ function add(text, user, sys) {
     if (body && body.reply) { at = pick(recentUsers.filter((x) => x !== u)) || null; body = body.text; }
     if (!at && typeof body !== 'string') body = draw('ambient', L.ambient);
     body = styled(body, u);
-    if (u.badge) { const b = document.createElement('span'); b.className = 'b'; b.textContent = u.badge; el.appendChild(b); }
-    const n = document.createElement('span'); n.className = 'u'; n.style.color = namePalette[u.ci % namePalette.length]; n.textContent = u.name; el.appendChild(n);
-    el.appendChild(document.createTextNode(': '));
+    const av = document.createElement('span'); av.className = 'av'; av.dataset.ci = u.ci; av.textContent = u.name[0].toUpperCase();
+    av.style.background = namePalette[u.ci % namePalette.length]; el.appendChild(av);
+    if (u.badge) { const b = document.createElement('span'); b.className = 'b'; b.dataset.k = u.badge; b.textContent = u.badge; el.appendChild(b); }
+    const n = document.createElement('span'); n.className = 'u'; n.dataset.ci = u.ci; n.style.color = namePalette[u.ci % namePalette.length]; n.textContent = u.name; el.appendChild(n);
+    { const c = document.createElement('span'); c.className = 'c'; c.textContent = ': '; el.appendChild(c); }
     if (at) { const a = document.createElement('span'); a.className = 'at'; a.textContent = '@' + at.name + ' '; el.appendChild(a); }
     el.appendChild(document.createTextNode(body));
     remember(body);
@@ -185,7 +258,7 @@ function freshLine(make) {
 // ---- ambient chatter -------------------------------------------------------------------------
 let hypeUntil = 0;
 let viewers = Math.round(size * (0.85 + Math.random() * 0.35));
-function showViewers() { document.getElementById('viewers').textContent = `👁 ${viewers.toLocaleString('en')} watching`; }
+function showViewers() { document.getElementById('viewers').textContent = `${viewers.toLocaleString('en')} watching`; }
 showViewers();
 window.setChatSize = (n) => { if (!SIZES[n] || n === size) return; size = n; viewers = Math.round(size * (0.85 + Math.random() * 0.35)); showViewers(); };
 let loopTimer = null;
@@ -216,44 +289,100 @@ function eventLine(type, e) {
 }
 
 const SYS = {
-  overtake: (e) => [`⬆️ Gained ${e.gained > 1 ? e.gained + ' places' : 'a place'} – now P${e.pos}`, 'good'],
-  lostPosition: (e) => [`⬇️ Lost ${e.lost > 1 ? e.lost + ' places' : 'a place'} – now P${e.pos}`, ''],
-  incident: (e) => [`💥 Incident +${e.amount}x${e.total ? ` (${e.total}x total)` : ''}`, ''],
-  caution: () => ['🟡 Full course caution', 'yellow'],
-  green: () => ['🟢 Green flag', 'good'],
-  pitIn: () => ['🛞 Pit road', 'yellow'],
-  pitOut: () => ['🛞 Back on track', 'good'],
-  bestLap: (e) => [`🟣 Personal best lap${typeof e.time === 'number' ? ' – ' + e.time.toFixed(3) + 's' : ''}`, 'good'],
-  checkered: (e) => [`🏁 Finished P${e.pos || '?'}`, 'good'],
-  raceStart: (e) => [`🚦 Race start${e.pos ? ' from P' + e.pos : ''}`, 'yellow'],
-  alongside: (e) => [`👀 Car alongside${e.side && e.side !== 'both' ? ' on the ' + e.side : ''}${e.pos ? ' – fighting for P' + e.pos : ''}`, 'yellow'],
-  whiteFlag: () => ['🏳️ Last lap!', 'yellow'],
-  cleanStreak: (e) => [`🔥 ${e.laps || 5} clean laps in a row`, 'good'],
-  milestone: (e) => [`🎉 Lap ${e.lap || '?'}`, 'good'],
+  overtake: (e) => [`Gained ${e.gained > 1 ? e.gained + ' places' : 'a place'} – now P${e.pos}`, 'good'],
+  lostPosition: (e) => [`Lost ${e.lost > 1 ? e.lost + ' places' : 'a place'} – now P${e.pos}`, ''],
+  incident: (e) => [`Incident +${e.amount}x${e.total ? ` (${e.total}x total)` : ''}`, ''],
+  caution: () => ['Full course caution', 'yellow'],
+  green: () => ['Green flag', 'good'],
+  pitIn: () => ['Pit road', 'yellow'],
+  pitOut: () => ['Back on track', 'good'],
+  bestLap: (e) => [`Personal best lap${typeof e.time === 'number' ? ' – ' + e.time.toFixed(3) + 's' : ''}`, 'good'],
+  checkered: (e) => [`Finished P${e.pos || '?'}`, 'good'],
+  raceStart: (e) => [`Race start${e.pos ? ' from P' + e.pos : ''}`, 'yellow'],
+  alongside: (e) => [`Car alongside${e.side && e.side !== 'both' ? ' on the ' + e.side : ''}${e.pos ? ' – fighting for P' + e.pos : ''}`, 'yellow'],
+  whiteFlag: () => ['Last lap!', 'yellow'],
+  cleanStreak: (e) => [`${e.laps || 5} clean laps in a row`, 'good'],
+  milestone: (e) => [`Lap ${e.lap || '?'}`, 'good'],
+  offTrack: () => ['Off track', 'yellow'],
+  blueFlag: () => ['Blue flag – faster car behind', 'yellow'],
+  blackFlag: () => ['Black flag', ''],
+  meatball: () => ['Meatball flag – repairs needed', ''],
+  lowFuel: (e) => [`Fuel low${typeof e.pct === 'number' ? ' – ' + Math.round(e.pct * 100) + '% left' : ''}`, 'yellow'],
+  limiter: () => ['On the rev limiter', 'yellow'],
+  stalled: () => ['Engine stalled', ''],
+  finalMinutes: () => ['Final 5 minutes – hype mode, double aura', 'good'],
+  pitStall: () => ['In the pit box – timer running', 'yellow'],
+  pitStop: (e) => [`Pit stop – ${Number(e.secs || 0).toFixed(1)}s`, e.secs < 20 ? 'good' : e.secs > 40 ? '' : 'yellow'],
 };
+
+// Pit stop counter: a few viewers count out loud while the car sits in the box.
+let pitCount = null;
+function startPitCount() {
+  stopPitCount();
+  let n = 0;
+  const counters = [speaker(), speaker(), speaker()];
+  pitCount = setInterval(() => {
+    n++;
+    if (n > 60) return stopPitCount();
+    const extra = n > 25 ? pick(['', ' bro', ' ???', ' HELLO', ' wake up crew']) : n > 12 ? pick(['', '', '...', ' come on']) : '';
+    add(chance(0.15) ? `${n} Mississippi` : `${n}${extra}`, pick(counters));
+  }, 1000);
+}
+function stopPitCount() { if (pitCount) { clearInterval(pitCount); pitCount = null; } }
 
 window.onRaceEvent = (e) => {
   if (!e || !e.type || e.type === 'stop') return;
   if (e.type === 'cleanLap') { if (chance(0.6)) add(eventLine('cleanLap', e)); return; }
   const sys = SYS[e.type];
   if (sys) { const [t, cls] = sys(e); add(t, null, cls); }
-  const type = e.type === 'checkered' && e.pos === 1 ? 'win' : e.type;
+  if (e.type === 'pitStall') startPitCount();
+  if (e.type === 'pitStop' || e.type === 'pitOut') stopPitCount();
+  let type = e.type === 'checkered' && e.pos === 1 ? 'win' : e.type;
+  if (e.type === 'pitStop') type = e.secs < 20 ? 'pitFast' : e.secs > 40 ? 'pitSlow' : 'pitOk';
   if (L[type]) {
     const base = e.type === 'incident' ? 9 + 4 * Math.min(4, e.amount || 1) : 8 + rnd(9);
     const n = Math.max(1, Math.round(base * tier().burst));
     const spread = size <= 10 ? 9000 : size <= 100 ? 5000 : 3200;
     for (let i = 0; i < n; i++) setTimeout(() => add(size >= 10000 && chance(0.4) ? spamLine() : eventLine(type, e)), rnd(spread));
   }
-  hypeUntil = Date.now() + 15000;
+  hypeUntil = Math.max(hypeUntil, Date.now() + (e.type === 'finalMinutes' ? 300000 : 15000)); // final minutes: 5 minutes of fast chat
   const mood = { overtake: 0.12, bestLap: 0.1, incident: 0.08, caution: 0.06, checkered: 0.2, raceStart: 0.15, lostPosition: -0.06,
-    whiteFlag: 0.15, alongside: 0.05, cleanStreak: 0.06, milestone: 0.04 }[e.type] || 0;
+    whiteFlag: 0.15, alongside: 0.05, cleanStreak: 0.06, milestone: 0.04, offTrack: 0.04, blueFlag: -0.03, blackFlag: 0.1,
+    meatball: 0.05, lowFuel: 0.03, limiter: 0.03, stalled: 0.06, finalMinutes: 0.25, pitStop: 0.02 }[e.type] || 0;
   viewers = Math.max(Math.ceil(size * 0.4), Math.round(viewers * (1 + mood))); showViewers();
+};
+
+// ---- music: reactions to what's playing (Spotify or any player) ---------------------------------
+function musicLine(kind) {
+  const T = G.musicTemplates || [];
+  if (nowPlaying && T.length && chance(kind === 'songChange' ? 0.35 : 0.2)) {
+    const t = pick(T).replace(/\{title\}/g, nowPlaying.title).replace(/\{artist\}/g, nowPlaying.artist || 'this artist');
+    if (fresh(t)) return t;
+  }
+  return freshLine(() => draw(kind, L[kind] || L.songChange));
+}
+window.onMusic = (e) => {
+  if (!e || !e.type) return;
+  if (e.type === 'stop') { nowPlaying = null; return; }
+  const t = tier(), spread = size <= 10 ? 9000 : size <= 100 ? 6000 : 4000;
+  const burst = (n, make) => { const k = Math.max(1, Math.round(n * t.burst)); for (let i = 0; i < k; i++) setTimeout(() => add(make()), 300 + rnd(spread)); };
+  if (e.type === 'track') {
+    const title = String(e.title || '').slice(0, 48);
+    nowPlaying = { title, artist: String(e.artist || '').split(/,|&| feat\.? /i)[0].trim().slice(0, 32) };
+    add(`Now playing: ${title}${e.artist ? ' – ' + e.artist : ''}`, null, 'good');
+    if (e.skipped) burst(3, () => musicLine('songSkip'));
+    if (e.sameArtist) burst(2, () => musicLine('sameArtist'));
+    burst(4 + rnd(4), () => (chance(0.12) ? musicLine('songRequest') : musicLine('songChange')));
+    hypeUntil = Math.max(hypeUntil, Date.now() + 6000);
+  }
+  if (e.type === 'pause') burst(2 + rnd(2), () => musicLine('musicPause'));
+  if (e.type === 'resume') burst(2 + rnd(2), () => musicLine('musicResume'));
 };
 
 // OBS browser source: events come from the app's local server instead.
 if (new URLSearchParams(location.search).get('sse')) {
   const es = new EventSource('/events');
-  es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'race') window.onRaceEvent(d.event); if (d.kind === 'theme' && d.chat) setChatTheme(d.chat); };
+  es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'race') window.onRaceEvent(d.event); if (d.kind === 'music') window.onMusic(d.event); if (d.kind === 'theme' && d.font && window.applyBrFont) applyBrFont(d.font); if (d.kind === 'theme' && d.chat) setChatTheme(d.chat); };
 }
 </script>
 </body>

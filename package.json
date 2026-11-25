@@ -17,11 +17,24 @@
   "build": {
     "appId": "local.ibrainrot",
     "productName": "iBrainrot",
-    "files": ["main.js", "ui/**", "build/icon.png", "package.json"],
-    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main.js",
+      "ui/**",
+      "build/icon.png",
+      "build/tray.png",
+      "build/tray@2x.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
     "win": {
       "icon": "build/icon.png",
-      "target": ["nsis", "portable"]
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "nsis": {
       "oneClick": false,
@@ -34,6 +47,11 @@
     },
     "portable": {
       "artifactName": "iBrainrot-Portable-${version}.${ext}"
-    }
+    },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "afterPack": "./build/after-pack.js"
   }
 }
