@@ -17,9 +17,6 @@
   <div id="wrap"><div id="player"></div></div>
   <div id="msg"></div>
   <script>
-    // Plays a random video from the list via YouTube's own embedded player, starting at a random
-    // point. When it ends (or fails), another random one starts. Used for the gameplay window and,
-    // hidden, for the radio (live streams are played from "now" instead of a random point).
     const q = new URLSearchParams(location.search);
     const all = JSON.parse(q.get('videos') || '[]').map((v) => (typeof v === 'string' ? { id: v } : v));
     const fit = q.get('fit') || 'cover';
@@ -39,7 +36,6 @@
       return choices[Math.floor(Math.random() * choices.length)];
     }
 
-    // Size the iframe so the video covers (crops) or fits (letterboxes) the window.
     function size() {
       const el = document.getElementById('player');
       if (!el) return;
@@ -47,7 +43,7 @@
       const ar = aw / ah, W = innerWidth, H = innerHeight;
       const wide = W / H > ar;
       const byWidth = fit === 'cover' ? wide : !wide;
-      const k = lowres ? 0.5 : 1; // performance mode: render the player at half size and scale it up
+      const k = lowres ? 0.5 : 1;
       el.style.width = Math.ceil((byWidth ? W : H * ar) * k) + 'px';
       el.style.height = Math.ceil((byWidth ? W / ar : H) * k) + 'px';
     }
@@ -79,7 +75,6 @@
               player.setVolume(volume);
               const data = player.getVideoData ? player.getVideoData() : {};
               const d = player.getDuration();
-              // Random spot, skipping the intro/outro. Live streams just play from "now".
               if (!data.isLive && d > 180 && d < 60 * 60 * 24) player.seekTo(60 + Math.random() * (d - 180), true);
             }
             if (e.data === YT.PlayerState.ENDED) next();
@@ -90,7 +85,6 @@
       size();
     };
 
-    // Watchdog: nudge a stalled player; give up on it after 30 s and pick another video.
     setInterval(() => {
       if (!player || !player.getPlayerState || paused) return;
       const s = player.getPlayerState();

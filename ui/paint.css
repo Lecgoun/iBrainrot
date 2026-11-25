@@ -1,5 +1,3 @@
-/* iBrainrot "Meme" look – like it was drawn in a 1998 paint program by someone who should be driving.
-   Active when <html data-style="paint">. The "Serious" look is the page's own stylesheet. */
 html[data-style=paint] {
   --paint: "Comic Sans MS", "Comic Neue", "Chalkboard SE", "Comic Sans", cursive;
   --chrome: Tahoma, Verdana, Geneva, "MS Sans Serif", sans-serif;
@@ -17,14 +15,12 @@ html[data-style=paint] ::selection { background: var(--hi); color: #000; }
 html[data-style=paint] ::-webkit-scrollbar { width: 16px; background: repeating-conic-gradient(#fff 0 25%, #c0c0c0 0 50%) 0 0 / 2px 2px; }
 html[data-style=paint] ::-webkit-scrollbar-thumb { background: #c0c0c0; box-shadow: var(--bevel); }
 
-/* =============================== Hub =============================== */
 html[data-style=paint]:has(body.hub) { background: #808080; color-scheme: light; }
 html[data-style=paint] body.hub { --p1: #fff; --p2: #fff; --txt: #000; --mut: #333; --line: #000;
   background: #808080; color: #000; font: 15px/1.4 var(--paint); letter-spacing: 0; }
 html[data-style=paint] .hub a { color: #0000ff; }
 html[data-style=paint] .hub code { background: #ffff80; border: 1.5px solid #000; font-family: "Courier New", monospace; }
 
-/* the program frame: grey toolbox on the left */
 html[data-style=paint] .hub #nav { background: #c0c0c0; border-right: 0; box-shadow: var(--bevel); width: 200px; padding-bottom: 4px; }
 html[data-style=paint] .hub #flag { display: block; order: 98; height: 32px; margin: 8px 10px 4px; opacity: 1; border: 1px solid #000; box-shadow: var(--sunk);
   background: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 7.15%), linear-gradient(transparent calc(50% - .5px), #000 0 calc(50% + .5px), transparent 0),
@@ -55,7 +51,6 @@ html[data-style=paint] .hub #nav button:nth-of-type(8) { --sw: #804000; }
 html[data-style=paint] .hub #nav button:nth-of-type(9) { --sw: #8000ff; }
 html[data-style=paint] .hub #nav button:nth-of-type(10) { --sw: #808080; }
 
-/* status bar on top */
 html[data-style=paint] .hub main { background: #808080; }
 html[data-style=paint] .hub #top { background: #c0c0c0; border-bottom: 0; box-shadow: var(--bevel); padding: 5px; gap: 5px; min-height: 0; }
 html[data-style=paint] .hub .cell { border-radius: 0; min-height: 0; border-right: 0; box-shadow: var(--sunk); background: #fff; padding: 3px 12px; }
@@ -70,7 +65,6 @@ html[data-style=paint] .hub #top button.b:hover { background: #d0d0d0; }
 html[data-style=paint] .hub #top button.b:active { box-shadow: var(--sunk); }
 html[data-style=paint] .hub #top button.b.primary { font-weight: bold; outline: 1px solid #000; outline-offset: -1px; }
 
-/* the canvas */
 html[data-style=paint] .hub #page { background: #fff; margin: 10px; border: 1px solid #000; box-shadow: 4px 4px 0 #404040; padding: 22px 30px 50px; }
 html[data-style=paint] .hub h1 { display: inline-block; font: bold 36px var(--paint); text-transform: none; letter-spacing: 0; margin: 0 0 10px;
   padding: 0 8px; transform: rotate(-1.5deg); background: linear-gradient(transparent 52%, var(--hi) 52% 90%, transparent 90%); }
@@ -114,7 +108,6 @@ html[data-style=paint] .hub .tag { font: bold 11.5px var(--paint); background: #
   text-transform: none; letter-spacing: 0; padding: 0 7px; }
 html[data-style=paint] .hub .tag.ok { background: #00ff00; }
 
-/* presets: sticky notes */
 html[data-style=paint] .hub .grid { gap: 12px; }
 html[data-style=paint] .hub .preset { clip-path: none; border: 2.5px solid #000; border-radius: var(--wob2); background: #ffff80; color: #000; min-height: 78px;
   transform: rotate(-.8deg); box-shadow: 3px 4px 0 rgba(0, 0, 0, .25); transition: transform .1s; }
@@ -128,7 +121,6 @@ html[data-style=paint] .hub .preset b { font: bold 17px var(--paint); text-trans
 html[data-style=paint] .hub .preset small { color: #222; }
 html[data-style=paint] .hub .preset.on .pn, html[data-style=paint] .hub .preset.on small { color: #fff; }
 
-/* windows + themes + tables */
 html[data-style=paint] .hub .win h3 { font: bold 18px var(--paint); text-transform: none; }
 html[data-style=paint] .hub .win .head { border-bottom: 2px dashed #b5b5b5; }
 html[data-style=paint] .hub .theme { border: 3px solid #000; border-radius: var(--wob1); }
@@ -138,7 +130,6 @@ html[data-style=paint] .hub .theme .nm { background: #fff; color: #000; border-t
 html[data-style=paint] .hub th { font: bold 13px var(--paint); color: #000; text-transform: none; letter-spacing: 0; border-bottom: 3px solid #000; }
 html[data-style=paint] .hub td { border-bottom: 2px dashed #b5b5b5; }
 
-/* =============================== Overlay edit bar (frame.html) =============================== */
 html[data-style=paint] #bar { padding: 0 4px 0 0; font-family: var(--paint); background: #fff; color: #000; border-bottom: 3px solid #000; gap: 8px; }
 html[data-style=paint] body.edit #bar { color: #000; text-shadow: none; }
 html[data-style=paint] #bar::before { width: 30px; background: linear-gradient(#f00 0 33%, #ff0 0 66%, #00f 0); border-right: 2px solid #000; }
@@ -148,7 +139,6 @@ html[data-style=paint] #bar button { clip-path: none; background: #fff; color: #
   font: bold 12px var(--paint); text-transform: none; letter-spacing: 0; }
 html[data-style=paint] #bar button:hover { background: var(--hi); }
 
-/* =============================== Set-control dialog (bind.html) =============================== */
 html[data-style=paint]:has(body.bind) { background: #fff; color-scheme: light; }
 html[data-style=paint] body.bind { background: #fff; color: #000; font: 15px var(--paint); }
 html[data-style=paint] body.bind::before { height: 16px; opacity: 1; border-bottom: 2px solid #000; background: var(--pal2); }

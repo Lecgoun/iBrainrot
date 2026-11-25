@@ -9,7 +9,7 @@
   #bar { display: none; height: 30px; box-sizing: border-box; padding: 0 4px 0 10px;
     align-items: center; gap: 8px; white-space: nowrap; overflow: hidden;
     -webkit-app-region: drag; cursor: move; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  #bar::before { content: ''; width: 0; align-self: stretch; flex: none; } /* the Meme look draws a palette here */
+  #bar::before { content: ''; width: 0; align-self: stretch; flex: none; }
   #bar b { font-weight: 600; }
   #hint { opacity: .8; overflow: hidden; text-overflow: ellipsis; flex: 1; font-size: 11px; }
   #bar button { -webkit-app-region: no-drag; cursor: pointer; border: 0; border-radius: 6px;
@@ -33,7 +33,7 @@
     const q = new URLSearchParams(location.search);
     document.getElementById('label').textContent = q.get('label') || 'Overlay';
     document.getElementById('hint').textContent = q.get('hint') || '';
-    document.body.classList.add('edit'); // this page only exists while editing the layout
+    document.body.classList.add('edit');
     if (q.get('type') === 'feed') document.body.classList.add('feed');
     const btn = document.getElementById('mute');
     window.setMuted = (m) => { btn.textContent = m ? 'Muted' : 'Sound on'; };
@@ -41,8 +41,6 @@
     btn.addEventListener('click', () => window.overlay && window.overlay.toggleMute());
     document.getElementById('next').addEventListener('click', () => window.overlay && window.overlay.next());
 
-    // Drag the window by its bar. Native dragging handles this where the system supports it inside a
-    // view; otherwise the bar gets the press and the main process moves the window with the cursor.
     const bar = document.getElementById('bar');
     bar.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || e.target.closest('button')) return;

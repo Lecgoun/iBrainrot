@@ -1,5 +1,3 @@
-// Original chat reactions for the extra race events: off-tracks, flags, fuel, rev limiter, stalls,
-// the final minutes and the pit stop timer. Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('offTrack', [
     'grass inspection in progress', 'bro is mowing the lawn', 'THAT IS NOT THE TRACK', 'off road DLC unlocked', 'scenic route',

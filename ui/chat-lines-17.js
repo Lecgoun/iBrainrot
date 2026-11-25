@@ -1,5 +1,3 @@
-// More original lines to round out every category, plus more pieces for the sentence generator and the
-// race / music templates. Merged without duplicates.
 (function (add) {
   add('ambient', [
     'the overlay has a better line than him', 'the soap has a better line than him', 'the marbles brake later than him', 'plinko ball has better racecraft',
@@ -222,7 +220,6 @@
   add('offTrack', ['grass tyres equipped', 'he is off again', 'off again on again', 'track? what track', 'the track is a suggestion today']);
 })((k, arr) => { window.CHAT_LINES[k] = Array.from(new Set([...(window.CHAT_LINES[k] || []), ...arr])); });
 
-// ---- sentence generator pieces + race / music templates (new items only; existing weighting kept) ----
 (function (G) {
   const more = (k, arr) => { G[k] = G[k] || []; for (const x of arr) if (!G[k].includes(x)) G[k].push(x); };
   const tpl = (type, arr) => { G.templates[type] = G.templates[type] || []; for (const x of arr) if (!G.templates[type].includes(x)) G.templates[type].push(x); };

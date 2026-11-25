@@ -1,5 +1,3 @@
-// Fake live chat content – all original. Loaded by chat.html.
-// LINES: hand-written messages per situation. GEN: pieces for the sentence generator and templates.
 window.CHAT_LINES = {
   ambient: [
     'first', 'first?? no way', 'W stream', 'W streamer', 'who else is here from the reels', 'chat is this real',
@@ -358,7 +356,6 @@ window.CHAT_LINES = {
   ],
 };
 
-// Pieces for the sentence generator (ambient chat). subject + predicate + tail, plus openers.
 window.CHAT_GEN = {
   openers: ['', '', '', '', 'ngl ', 'lowkey ', 'highkey ', 'fr ', 'chat ', 'bro ', 'ok but ', 'not gonna lie ', 'wait ',
     'hold on ', 'real talk ', 'no because ', 'honestly ', 'genuinely ', 'actually ', 'imo ', 'hot take: ', 'reminder: ',
@@ -399,8 +396,6 @@ window.CHAT_GEN = {
     'ok parfait guy', 'calm down', 'go to sleep', 'it\'s literally 3am', 'touch grass immediately', 'take my aura', 'W chatter',
     'mods ban him (jk)', 'goated reply', '💀', '😭', 'lmao', 'LMAO', 'nahhh', 'real af'],
   emotes: ['🔥', '💀', '😭', '🗿', '👀', '🏁', '🏎️', '🛞', '🤯', '🥶', '👑', '💎', '⚡', '🚀', '📈', '🍿', '🤡', '😤', '🙏', '🫡', 'W', 'L'],
-  // Event lines that use live race data. {pos} position, {gained}/{lost} places, {amount} incident x,
-  // {total} total incidents, {lap} lap, {time} lap time, {name} a random chatter.
   templates: {
     overtake: ['P{pos} and climbing', 'P{pos}!!', 'P{pos} LETS GO', 'up to P{pos}', '+{gained} just like that', '{gained} place(s) in one move 😤',
       'P{pos} is crazy work', 'P{pos} speedrun', 'next stop P{pos1}', 'P{pos} aura unlocked', 'from P{prev} to P{pos} 📈',

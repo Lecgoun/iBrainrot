@@ -1,5 +1,3 @@
-// More original reactions: wins, finishes, pit entry, personal bests, race starts and spam.
-// Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('win', [
     'WINNER', 'WINNER WINNER', 'HE WON', 'HE ACTUALLY WON', 'HE WON THE RACE', 'P1', 'P1!!!', 'P1 P1 P1', 'FIRST PLACE', 'NUMBER ONE', 'NUMERO UNO',

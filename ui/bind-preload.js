@@ -1,4 +1,3 @@
-// The "press a key or a wheel button" window.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('bindApi', {
   info: () => ipcRenderer.invoke('bind-info'),

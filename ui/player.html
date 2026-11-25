@@ -31,7 +31,6 @@
       let first = true;
       v.loop = list.length === 1;
       const play = () => { v.src = list[i]; v.play().catch(() => {}); };
-      // Start the first clip at a random point so it doesn't always open the same way.
       v.addEventListener('loadedmetadata', () => {
         if (first && isFinite(v.duration) && v.duration > 20) v.currentTime = Math.random() * (v.duration - 10);
         first = false;

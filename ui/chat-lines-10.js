@@ -1,6 +1,3 @@
-// Original chat reactions to your music (Spotify or any player): new songs, skips, pauses, fake song
-// requests and general vibes. {title} and {artist} are filled in with what's actually playing.
-// Merged into CHAT_LINES without duplicates; templates go to CHAT_GEN.musicTemplates.
 (function (add) {
   add('songChange', [
     'W song', 'L song', 'oh this one is a banger', 'who put this on', 'SKIP', 'no skip, this goes hard', 'certified banger alert',
@@ -78,7 +75,6 @@
     'my neighbours can hear this', 'volume at 100 and it\'s still not enough', 'this song has a lot of aura', 'the vibes are immaculate',
     'peak sim racing content', 'he should race to this every time', 'save this playlist', 'this is the soundtrack of the season',
   ]);
-  // Templates with the real song info.
   window.CHAT_GEN.musicTemplates = Array.from(new Set([...(window.CHAT_GEN.musicTemplates || []),
     '{title} goes hard', '{title} is a banger', '{title}?? taste', '{title} in sector 2 is crazy', '{title} = instant aura', 'not {title} again',
     '{title} is my whole personality', '{title} on the last lap would be insane', 'skip {title}', 'NO DON\'T SKIP {title}', '{title} hits different at 3am',

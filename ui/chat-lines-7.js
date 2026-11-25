@@ -1,4 +1,3 @@
-// Original chat lines for the newer race events. Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('alongside', [
     'SIDE BY SIDE', 'door to door', 'wheel to wheel', 'he\'s right there', 'car right next to him', 'don\'t blink', 'nobody blink',
@@ -45,7 +44,6 @@
   ]);
 })((k, arr) => { window.CHAT_LINES[k] = Array.from(new Set([...(window.CHAT_LINES[k] || []), ...arr])); });
 
-// Live-data templates for the new events
 Object.assign(window.CHAT_GEN.templates, {
   alongside: ['side by side for P{pos}', 'P{pos} on the line', 'battle for P{pos} 👀', 'P{pos} is not safe'],
   whiteFlag: ['last lap in P{pos}', 'P{pos} on the last lap, bring it home', 'one lap to keep P{pos}', 'P{pos} with {total}x, last lap'],

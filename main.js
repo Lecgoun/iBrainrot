@@ -1,13 +1,3 @@
-// iBrainrot – an unofficial brainrot overlay for iRacing (not affiliated with iRacing)
-//
-// Any number of always-on-top, click-through windows over the sim. Each window is either:
-//   gameplay – Subway Surfers / Minecraft parkour / ASMR / crashes from YouTube, offline generated sims
-//              (ring escape, bouncing logo, falling sand, Plinko, marble race), your own videos, or a
-//              shuffle between several – optionally switching every N minutes
-//   feed     – Instagram Reels / TikTok / YouTube Shorts, auto-scrolling
-// Plus a story reader (text-to-speech with captions) on top of one gameplay window, and a radio
-// (phonk / lofi, sound only). Presets switch the whole layout at once. Lives in the system tray.
-
 const {
   app, BaseWindow, BrowserWindow, WebContentsView, Tray, Menu, nativeImage, globalShortcut, screen, shell, dialog,
   ipcMain, net, session, Notification,
@@ -19,19 +9,11 @@ const { pathToFileURL } = require('url');
 const { execFile } = require('child_process');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-// Lighter: no idle spare renderer process kept warm, no spellcheck dictionaries.
-// HardwareMediaKeyHandling off: iBrainrot's videos don't register as a system media player, so media keys and the
-// Now Playing reader stay with Spotify. BackForwardCache off: switched-away pages are freed instead of kept.
 app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess,HardwareMediaKeyHandling,BackForwardCache');
-app.commandLine.appendSwitch('disk-cache-size', String(128 * 1024 * 1024)); // cap the video / feed disk cache
-// A page that is still loading queues our setup scripts until it finishes; a short burst of those at startup is
-// expected, so only warn about listener build-up well past it (the per-second feed check is deduplicated).
+app.commandLine.appendSwitch('disk-cache-size', String(128 * 1024 * 1024));
 app.on('web-contents-created', (_e, wc) => wc.setMaxListeners(40));
 app.setAppUserModelId('local.ibrainrot');
 
-// ---------------------------------------------------------------------------------------------
-// Content
-// ---------------------------------------------------------------------------------------------
 const SOURCES = {
   subway: { label: 'Subway Surfers', kind: 'youtube' },
   minecraft: { label: 'Minecraft parkour', kind: 'youtube' },
@@ -47,7 +29,6 @@ const SOURCES = {
 const YT_KEYS = ['subway', 'minecraft', 'asmr', 'crashes'];
 const SIM_KEYS = ['ring', 'logo', 'sand', 'plinko', 'marbles'];
 
-// Long videos, played through YouTube's own embedded player from a random point.
 const YT_POOLS = {
   subway: [
     { id: 'eRXE8Aebp7s' }, { id: 'otJi-iSJ-Ts' }, { id: 'cBjA5a5OL-c' },
@@ -76,8 +57,6 @@ const RADIO_STATIONS = {
   jazz: { label: 'Cafe jazz', videos: ['FtnzKhNuWgM', 'n8KbBtOslGE', '4gW3wAIICJ0', 'sbQVS0RbA_Q', 'i4rPPbYugzQ', '121U6vaIK5A'] },
   chiptune: { label: '8-bit chiptune', videos: ['TLH3Hfz76uI', 'R2qN_EF2tuo', 'Fpp3Acm1Ym8', 'tsdZbN7uLes', 'O0B0rDq8YzY', 'EnZlDuJ1xvA'] },
 };
-// Fonts for the Meme look: Comic Sans (default), four more meme fonts and five serious ones.
-// Papyrus and Jokerman ship with Microsoft Office on Windows; without it the next font in the list is used.
 const PAINT_FONTS = {
   comic: { label: 'Comic Sans', kind: 'meme', stack: '"Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive' },
   papyrus: { label: 'Papyrus', kind: 'meme', stack: 'Papyrus, "Segoe Script", fantasy' },
@@ -98,7 +77,6 @@ const PLATFORMS = {
 };
 const MAX_WINDOWS = 10;
 
-// When the overlay is shown (edit mode always shows it).
 const SHOW_MODES = {
   always: 'Always',
   iracing: 'While iRacing is running',
@@ -106,29 +84,26 @@ const SHOW_MODES = {
   yellow: 'During any yellow flag (caution or local yellow)',
 };
 
-// iRacing SessionFlags bits (from the iRacing SDK)
 const FLAG = {
   checkered: 0x1, white: 0x2, green: 0x4, yellow: 0x8, blue: 0x20, yellowWaving: 0x100, oneLapToGreen: 0x200,
   caution: 0x4000, cautionWaving: 0x8000, black: 0x10000, disqualify: 0x20000, furled: 0x80000, repair: 0x100000,
 };
-const ENGINE = { stalled: 0x08, pitLimiter: 0x10, revLimiter: 0x20 }; // EngineWarnings bits
-const TRACK = { offTrack: 0, inPitStall: 1, approachingPits: 2, onTrack: 3 }; // PlayerTrackSurface
+const ENGINE = { stalled: 0x08, pitLimiter: 0x10, revLimiter: 0x20 };
+const TRACK = { offTrack: 0, inPitStall: 1, approachingPits: 2, onTrack: 3 };
 
-// Per-window defaults
 const GAMEPLAY_DEFAULTS = {
   type: 'gameplay', enabled: true, muted: true, fit: 'cover',
-  play: 'subway',                          // a SOURCES key, or "shuffle"
-  shuffleFrom: [...YT_KEYS, ...SIM_KEYS],  // used when play = "shuffle"
-  switchEvery: 0,                          // seconds; 0 = never
+  play: 'subway',
+  shuffleFrom: [...YT_KEYS, ...SIM_KEYS],
+  switchEvery: 0,
 };
 const FEED_DEFAULTS = {
   type: 'feed', enabled: true, muted: false, platform: 'instagram', zoom: 0.8,
   autoAdvance: true,
-  advanceAfter: 'end', // "end" = when the clip finishes, or a number of seconds (5, 10, 20…)
+  advanceAfter: 'end',
 };
-const CHAT_DEFAULTS = { type: 'chat', enabled: true, muted: true, viewers: 1000 }; // viewers: 10 | 100 | 1000 | 10000 (sets chat speed)
+const CHAT_DEFAULTS = { type: 'chat', enabled: true, muted: true, viewers: 1000 };
 const AURA_DEFAULTS = { type: 'aura', enabled: true, muted: true };
-// Now Playing: layout card | compact | vinyl; idle: 'message' (says nothing is playing) or 'blank'.
 const MUSIC_DEFAULTS = { type: 'music', enabled: true, muted: true, layout: 'card', art: true, progress: true, controls: true, visualizer: true, spin: false, idle: 'message' };
 const TYPE_DEFAULTS = { gameplay: GAMEPLAY_DEFAULTS, feed: FEED_DEFAULTS, chat: CHAT_DEFAULTS, aura: AURA_DEFAULTS, music: MUSIC_DEFAULTS };
 const gameplayWin = (id, o = {}) => ({ id, volume: 100, ...GAMEPLAY_DEFAULTS, ...o });
@@ -139,12 +114,9 @@ const musicWin = (id, o = {}) => ({ id, ...MUSIC_DEFAULTS, ...o });
 const MUSIC_OPTION_KEYS = ['layout', 'art', 'progress', 'controls', 'visualizer', 'spin', 'idle'];
 const musicOpts = (spec) => Object.fromEntries(MUSIC_OPTION_KEYS.map((k) => [k, spec[k] ?? MUSIC_DEFAULTS[k]]));
 
-// ---------------------------------------------------------------------------------------------
-// Settings  (%APPDATA%\iBrainrot\settings.json)
-// ---------------------------------------------------------------------------------------------
 const DEFAULTS = {
-  showWhen: 'iracing',     // see SHOW_MODES: always | iracing | caution | yellow
-  cautionHideAt: 'green',  // caution modes: hide at "green" or at "onetogo" (one lap to green)
+  showWhen: 'iracing',
+  cautionHideAt: 'green',
   iracingProcesses: ['iRacingSim64DX11.exe', 'iRacingSim64DX12.exe'],
   startWithWindows: false,
   opacity: 1.0,
@@ -154,30 +126,30 @@ const DEFAULTS = {
   windows: [gameplayWin('gp1'), feedWin('feed1')],
 
   pools: YT_POOLS,
-  videosFolder: '',            // empty = %APPDATA%\iBrainrot\videos
-  feedPlaysPerVideo: 1,        // feeds in "end" mode: how many plays count as finished
-  feedMaxSecondsPerVideo: 45,  // feeds in "end" mode: skip clips longer than this (0 = never)
+  videosFolder: '',
+  feedPlaysPerVideo: 1,
+  feedMaxSecondsPerVideo: 45,
 
   story: {
     enabled: false,
     muted: false,
-    windowId: '',       // which gameplay window shows it ('' = the first one)
-    source: 'builtin',  // "builtin" or "reddit" (Reddit often blocks anonymous access; then built-in is used)
+    windowId: '',
+    source: 'builtin',
     subreddits: ['AmItheAsshole', 'AITAH', 'tifu', 'pettyrevenge', 'MaliciousCompliance'],
     rate: 1.1,
     volume: 100,
   },
 
   radio: { station: 'off', muted: false, volume: 35 },
-  media: { enabled: true, source: 'auto', chat: true }, // what's playing (Spotify first); source: auto | spotify; chat: chat reacts to songs
+  media: { enabled: true, source: 'auto', chat: true },
 
-  fx: { enabled: true, voice: true, spotter: true, shake: true, volume: 70, when: 'always', level: 'spicy' }, // event sounds; when: always | overlay; level: mild | spicy | unhinged; spotter: fake radio spotter voice
-  performance: false,       // lower video quality + 30 fps sims, to leave GPU for iRacing
-  freeHidden: 3,            // minutes a hidden gameplay / feed window keeps its page before it's unloaded to free memory (0 = never)
-  launchWithIRacing: false, // Windows: sleep in the tray (no windows) until the sim starts
-  arrange: { display: 0 },  // auto-arrange target screen (display id; 0 = main screen)
-  obsPort: 47210,           // local web server port (OBS browser sources)
-  obsMode: false,           // make overlay windows capturable by OBS "Window Capture"
+  fx: { enabled: true, voice: true, spotter: true, shake: true, volume: 70, when: 'always', level: 'spicy' },
+  performance: false,
+  freeHidden: 3,
+  launchWithIRacing: false,
+  arrange: { display: 0 },
+  obsPort: 47210,
+  obsMode: false,
 
   hotkeys: {
     editMode: 'Control+Alt+O',
@@ -190,18 +162,18 @@ const DEFAULTS = {
     nextPreset: 'Control+Alt+P',
     openHub: 'Control+Alt+B',
     panic: 'Control+Alt+Z',
+    musicToggle: 'Control+Alt+K',
+    musicNext: 'Control+Alt+L',
+    musicPrev: 'Control+Alt+J',
+    musicRewind: 'Control+Alt+R',
   },
 
-  buttons: {},                // action -> wheel / button-box button { id, index, name }
-  theme: { style: 'paint', font: 'comic', app: 'brainrot', chat: 'paint', aura: 'paint' }, // see ui/themes.js – style: 'paint' (meme) or 'serious'; font: PAINT_FONTS key
+  buttons: {},
+  theme: { style: 'paint', font: 'comic', app: 'brainrot', chat: 'paint', aura: 'paint' },
   customPresets: {},
-  bounds: {},                  // window id -> position/size
+  bounds: {},
 };
 
-// Built-in presets. Each one sets the whole experience: windows (with chat audience size), story,
-// radio, event sounds, performance and opacity. `layout` auto-arranges the windows the first time a
-// preset is used (after that your own positions are kept). Window ids are per preset so every preset
-// remembers its own positions.
 const fxSet = (level, extra = {}) => ({ enabled: true, voice: true, shake: true, volume: 70, level, ...extra });
 const NO_STORY = { enabled: false };
 const NO_RADIO = { station: 'off' };
@@ -230,7 +202,6 @@ const PRESETS = [
       feedWin('fb-shorts', { platform: 'shorts', muted: true, advanceAfter: 10 }),
       chatWin('fb-chat', { viewers: 1000 }), auraWin('fb-aura'),
     ],
-    // everything visible; sound = story voice + phonk + event sounds (10 videos with sound is just noise)
     story: { enabled: true, muted: false, windowId: 'fb-subway' }, radio: { station: 'phonk', muted: false, volume: 25 },
     fx: fxSet('unhinged'), performance: false, opacity: 1, layout: 'sides' } },
 
@@ -296,11 +267,9 @@ const VIDEO_EXT = /\.(mp4|webm|mkv|mov|m4v)$/i;
 const EDIT_PAD = 6;
 const EDIT_BAR = 30;
 
-// --profile=<dir> runs with a separate settings/login folder (handy for testing).
 const profileArg = process.argv.find((a) => a.startsWith('--profile='));
 if (profileArg) app.setPath('userData', path.resolve(profileArg.slice('--profile='.length)));
 const USER_DIR = app.getPath('userData');
-// Renamed from "Brainrot Overlay": copy the old settings, presets, logins and videos over once.
 if (!profileArg) {
   const OLD_DIR = path.join(app.getPath('appData'), 'Brainrot Overlay');
   try {
@@ -316,7 +285,6 @@ const SETTINGS_PATH = path.join(USER_DIR, 'settings.json');
 const DEFAULT_VIDEOS_DIR = path.join(USER_DIR, 'videos');
 const UI = path.join(__dirname, 'ui');
 
-// Errors go to %APPDATA%\iBrainrot\brainrot.log (tray 'Open log file') instead of crashing the app.
 const LOG_PATH = path.join(USER_DIR, 'brainrot.log');
 function logError(where, e) {
   const line = `${new Date().toISOString()} [${where}] ${e && e.stack ? e.stack : e}\n`;
@@ -340,9 +308,7 @@ function merge(base, over) {
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const normalizeWindow = (w) => ({ volume: 100, ...(TYPE_DEFAULTS[w.type] || GAMEPLAY_DEFAULTS), ...w });
 
-// Settings from older versions had exactly one "gameplay" and one "feed" section.
 function migrateStyle(raw) {
-  // Settings from before the Meme look: switch chat + aura to the matching Paint themes if they were still on the old defaults.
   const t = raw.theme;
   if (t && !t.style) raw.theme = { ...t, style: 'paint', chat: !t.chat || t.chat === 'dark' ? 'paint' : t.chat, aura: !t.aura || t.aura === 'glow' ? 'paint' : t.aura };
   return raw;
@@ -386,14 +352,13 @@ function loadSettings() {
     const raw = JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf8'));
     cfg = merge(DEFAULTS, migrate(raw));
     cfg.windows = cfg.windows.map(normalizeWindow).slice(0, MAX_WINDOWS);
-    // Older versions: a single on/off "only while iRacing is running" switch.
     if (typeof raw.onlyWhenIRacingRunning === 'boolean' && !raw.showWhen) cfg.showWhen = raw.onlyWhenIRacingRunning ? 'iracing' : 'always';
     delete cfg.onlyWhenIRacingRunning;
     if (!SHOW_MODES[cfg.showWhen]) cfg.showWhen = 'iracing';
   } catch (e) {
     dialog.showErrorBox('iBrainrot', `settings.json is not valid JSON, using defaults for now.\n\n${e.message}`);
     cfg = merge(DEFAULTS, {});
-    cfg._doNotSave = true; // never overwrite a file the user is in the middle of fixing
+    cfg._doNotSave = true;
   }
 }
 function writeSettings() {
@@ -403,27 +368,21 @@ function writeSettings() {
 let saveTimer;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(writeSettings, 400); }
 
-// Any manual change means we're no longer exactly on a preset.
 function changed() { cfg.activePreset = ''; saveSoon(); refreshTray(); }
 
 const specOf = (id) => cfg.windows.find((w) => w.id === id);
 
-// ---------------------------------------------------------------------------------------------
-// Local web server – YouTube's embedded player refuses to run from file:// pages
-// ---------------------------------------------------------------------------------------------
 let serverPort = 0;
 const sseClients = new Set();
 const SERVED = { '/gameplay.html': 'gameplay.html', '/sims.html': 'sims.html', '/chat.html': 'chat.html', '/chat-lines.js': 'chat-lines.js',
   '/aura.html': 'aura.html', '/obs.html': 'obs.html', '/themes.js': 'themes.js', '/music.html': 'music.html' };
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Pushes live updates (race events, aura, source changes) to OBS browser sources.
 function broadcast(obj) {
   const line = `data: ${JSON.stringify(obj)}\n\n`;
   for (const res of sseClients) { try { res.write(line); } catch {} }
 }
 
-// What an OBS browser source for a window should show.
 function obsState(id) {
   const spec = specOf(id), w = wins.get(id);
   if (!spec) return { note: 'This window no longer exists.' };
@@ -438,7 +397,6 @@ function obsState(id) {
 }
 function broadcastSource(w) { broadcast({ kind: 'source', id: w.id, state: obsState(w.id) }); }
 
-// Meme look for the OBS links page: a white paint canvas, Comic Sans, wonky hand-drawn boxes.
 const OBS_PAINT_CSS = `<style>
 html body{font:15px "Comic Sans MS","Comic Neue","Chalkboard SE",cursive!important;background:#fff!important;color:#000!important;padding:0 28px 28px!important}
 html body::before{height:16px!important;opacity:1!important;border-bottom:2px solid #000;background:linear-gradient(90deg,#000 0 7%,#808080 0 14%,#f00 0 21%,#ff0 0 28%,#0f0 0 35%,#0ff 0 42%,#00f 0 49%,#f0f 0 56%,#ff8040 0 63%,#804000 0 70%,#80ff80 0 77%,#8080ff 0 84%,#ff0080 0 91%,#c0c0c0 0)!important}
@@ -459,7 +417,7 @@ function obsIndexHTML() {
   }).join('');
   const paint = cfg.theme?.style !== 'serious';
   return `<!doctype html><meta charset="utf-8"><title>iBrainrot – OBS links</title>
-${paint ? OBS_PAINT_CSS + `<style>html body,html h1,html button{font-family:${paintFontStack()}!important}</style>` : ''}<style>${paint ? '/*serious look below is overridden*/' : ''}body{font:14px system-ui,-apple-system,'Segoe UI',sans-serif;background:#121218;color:#eee;margin:0;padding:0 28px 28px;max-width:1000px}
+${paint ? OBS_PAINT_CSS + `<style>html body,html h1,html button{font-family:${paintFontStack()}!important}</style>` : ''}<style>body{font:14px system-ui,-apple-system,'Segoe UI',sans-serif;background:#121218;color:#eee;margin:0;padding:0 28px 28px;max-width:1000px}
 body::before{content:'';display:block;height:0;margin:0 -28px 22px}
 h1{margin:0 0 8px;font-weight:600;font-size:24px}
 table{border-collapse:collapse;width:100%}td{padding:10px 8px;border-bottom:1px solid #2e2e3d;vertical-align:middle}
@@ -476,7 +434,7 @@ button:hover{filter:brightness(1.1)}</style>
 function startServer() {
   const handler = (req, res) => {
     const u = new URL(req.url, 'http://localhost');
-    const lines = /^\/(chat-lines(-\d+)?\.js)$/.exec(u.pathname); // chat content files
+    const lines = /^\/(chat-lines(-\d+)?\.js)$/.exec(u.pathname);
     if (SERVED[u.pathname] || lines) {
       const file = lines ? lines[1] : SERVED[u.pathname];
       const type = file.endsWith('.js') ? 'text/javascript' : 'text/html';
@@ -489,14 +447,13 @@ function startServer() {
     } else if (u.pathname === '/events') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       res.write(`data: ${JSON.stringify({ kind: 'aura', aura: { total: aura.total, reset: true } })}\n\n`);
-      res.write(`data: ${JSON.stringify({ kind: 'media', media })}\n\n`); // includes the cover
+      res.write(`data: ${JSON.stringify({ kind: 'media', media })}\n\n`);
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
     } else {
       res.writeHead(404); res.end();
     }
   };
-  // A fixed port so OBS links keep working; falls back to any free port if it's taken.
   return new Promise((resolve) => {
     const srv = http.createServer(handler);
     srv.once('error', () => {
@@ -507,16 +464,12 @@ function startServer() {
   });
 }const ytPlayerURL = (params) => `http://127.0.0.1:${serverPort}/gameplay.html?${new URLSearchParams(params)}`;
 
-// ---------------------------------------------------------------------------------------------
-// Windows
-// ---------------------------------------------------------------------------------------------
 let editMode = false;
 let hidden = false;
 let iracingRunning = process.platform !== 'win32';
-const wins = new Map(); // id -> runtime window
+const wins = new Map();
 
 function chromeLikeUA() {
-  // Sites serve degraded pages to "Electron" user agents; look like plain Chrome.
   return app.userAgentFallback
     .replace(/ Electron\/\S+/, '')
     .replace(/\(KHTML, like Gecko\) \S+ Chrome\//, '(KHTML, like Gecko) Chrome/');
@@ -532,7 +485,6 @@ function windowLabel(spec) {
   return `${n} · ${spec.play === 'shuffle' ? 'SHUFFLE' : (SOURCES[spec.play]?.label || 'Gameplay').toUpperCase()}`;
 }
 
-// New windows without a saved position: gameplay fills from the left, feeds from the right.
 function defaultBounds(spec) {
   const wa = screen.getPrimaryDisplay().workArea;
   if (spec.type === 'aura') return { x: Math.round(wa.x + wa.width / 2 - 170), y: wa.y + 20, width: 340, height: 150 };
@@ -542,7 +494,7 @@ function defaultBounds(spec) {
     return { x: wa.x + 20 + ci * 320, y: wa.y + 20, width: 300, height: 420 };
   }
   const n = cfg.windows.length;
-  const h = Math.round(wa.height * (n <= 2 ? 0.5 : n <= 4 ? 0.45 : 0.36)); // smaller when there are many
+  const h = Math.round(wa.height * (n <= 2 ? 0.5 : n <= 4 ? 0.45 : 0.36));
   const w = Math.round((h * 9) / 16);
   const sameType = cfg.windows.filter((x) => x.type === spec.type);
   const i = Math.max(0, sameType.indexOf(spec));
@@ -555,8 +507,6 @@ function defaultBounds(spec) {
 
 function createWindow(spec) {
   const id = spec.id;
-  // A bare window (no page of its own): it just holds the content view. The edit bar is added as a
-  // separate view only while editing, so a locked overlay costs one page instead of two.
   const win = new BaseWindow({
     ...(cfg.bounds?.[id] || defaultBounds(spec)),
     frame: false,
@@ -568,7 +518,7 @@ function createWindow(spec) {
     minHeight: 120,
     backgroundColor: '#000000',
     title: windowLabel(spec),
-    ...(process.platform === 'win32' && !cfg.obsMode ? { type: 'toolbar' } : {}), // keeps it out of Alt+Tab (OBS mode: capturable)
+    ...(process.platform === 'win32' && !cfg.obsMode ? { type: 'toolbar' } : {}),
   });
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setOpacity(cfg.opacity);
@@ -595,7 +545,7 @@ function createWindow(spec) {
   win.on('resize', () => layout(w));
   win.on('moved', () => saveBounds(w));
   win.on('resized', () => saveBounds(w));
-  win.on('close', (e) => { if (!quitting && !w.closing) e.preventDefault(); }); // only the tray menu closes
+  win.on('close', (e) => { if (!quitting && !w.closing) e.preventDefault(); });
 
   view.webContents.on('did-finish-load', () => {
     if (w.pendingBadge) { flashBadge(w, w.pendingBadge, 2500); w.pendingBadge = null; }
@@ -607,13 +557,11 @@ function createWindow(spec) {
     if (w.type === 'chat' || w.type === 'aura' || w.type === 'music') themeView(w);
     if (w.type === 'music') pushMusicWindow(w);
   });
-  // Self-healing: reload on renderer crash or network failure.
   view.webContents.on('render-process-gone', () => setTimeout(() => !w.closing && !w.unloaded && w.reload(), 2000));
   view.webContents.on('did-fail-load', (_e, code, _desc, _url, isMainFrame) => {
     if (isMainFrame && code !== -3) setTimeout(() => !w.closing && !w.unloaded && w.reload(), 10000);
   });
   if (w.type === 'feed') {
-    // Real clicks/keys/scrolls in a feed pause its auto-scroll for a while.
     view.webContents.on('input-event', (_e, input) => {
       if (Date.now() - w.lastSynthetic < 800) return;
       if (['mouseDown', 'keyDown', 'rawKeyDown', 'mouseWheel', 'gestureScrollBegin'].includes(input.type)) w.lastUserInput = Date.now();
@@ -625,14 +573,13 @@ function createWindow(spec) {
   return w;
 }
 
-// ---- Edit bar: a page behind the content that draws the coloured border and the top bar ----------
 const barJS = (w, code) => { const wc = w.bar?.webContents; if (wc && !wc.isDestroyed()) wc.executeJavaScript(code).catch(() => {}); };
 function ensureBar(w) {
   if (w.bar || w.closing) return;
   const spec = specOf(w.id);
   const bar = new WebContentsView({ webPreferences: { spellcheck: false, contextIsolation: true, sandbox: true, preload: path.join(UI, 'frame-preload.js') } });
   bar.setBackgroundColor('#000000');
-  w.win.contentView.addChildView(bar, 0); // behind the content
+  w.win.contentView.addChildView(bar, 0);
   w.bar = bar;
   bar.webContents.loadFile(path.join(UI, 'frame.html'), {
     query: { type: w.type, label: spec ? windowLabel(spec) : 'Overlay', hint: `drag here · edges resize · ${cfg.hotkeys.editMode} locks`, muted: spec?.muted ? '1' : '0' },
@@ -648,7 +595,6 @@ function dropBar(w) {
   setTimeout(() => { try { if (!bar.webContents.isDestroyed()) bar.webContents.close(); } catch (e) { logError('close bar', e); } }, 50);
 }
 
-// Dragging by the bar when the system doesn't do it natively: follow the cursor until the button is released.
 let barDrag = null;
 function stopBarDrag() {
   if (!barDrag) return;
@@ -683,14 +629,11 @@ function destroyWindow(w) {
   dropBar(w);
   w.closing = true;
   wins.delete(w.id);
-  // Detach the page first, destroy the window, and only then close the page – closing a page that is
-  // still attached to a window can take the whole app down.
   try { w.win.contentView.removeChildView(w.view); } catch (e) { logError('detach view', e); }
   try { w.win.destroy(); } catch (e) { logError('destroy window', e); }
   setTimeout(() => { try { if (!w.view.webContents.isDestroyed()) w.view.webContents.close(); } catch (e) { logError('close page', e); } }, 50);
 }
 
-// Bring the open windows in line with cfg.windows (used on start, presets, add/remove).
 function syncWindows() {
   if (sleeping()) { for (const w of [...wins.values()]) destroyWindow(w); return; }
   const wanted = new Set(cfg.windows.map((s) => s.id));
@@ -706,7 +649,7 @@ function syncWindows() {
     w.win.setOpacity(cfg.opacity);
     setFrameLabel(w);
     if (spec.type === 'feed') { if (w.loadedPlatform !== spec.platform) loadFeed(w); }
-    else if (w.playKey !== playKey(spec)) startGameplay(w); // only restart windows whose source changed
+    else if (w.playKey !== playKey(spec)) startGameplay(w);
   }
   for (const w of wins.values()) applyMode(w);
   attachStory();
@@ -715,7 +658,7 @@ function syncWindows() {
 }
 
 function saveBounds(w) {
-  if (shaking) return; // don't save the jitter of a screen shake
+  if (shaking) return;
   cfg.bounds = { ...(cfg.bounds || {}), [w.id]: w.win.getBounds() };
   saveSoon();
 }
@@ -734,12 +677,12 @@ function layout(w) {
     : { x: 0, y: 0, width: cw, height: ch };
   if (w.bar) w.bar.setBounds({ x: 0, y: 0, width: cw, height: ch });
   w.view.setBounds(b);
-  for (const v of w.extra) v.setBounds(b); // layers on top (story captions)
+  for (const v of w.extra) v.setBounds(b);
 }
 
 function applyMode(w) {
   w.win.setIgnoreMouseEvents(!editMode);
-  w.win.setFocusable(editMode); // never steal focus from iRacing while locked
+  w.win.setFocusable(editMode);
   w.win.setResizable(editMode);
   if (editMode) ensureBar(w); else dropBar(w);
   layout(w);
@@ -747,21 +690,17 @@ function applyMode(w) {
 
 function setEditMode(on) {
   editMode = on;
-  // Locking remembers where every window is, so the next start doesn't open in edit mode just because
-  // a window was never dragged.
   if (!on) {
     const missing = [...wins.values()].filter((w) => !cfg.bounds?.[w.id]);
     if (missing.length) { cfg.bounds = { ...(cfg.bounds || {}) }; for (const w of missing) cfg.bounds[w.id] = w.win.getBounds(); saveSoon(); }
   }
-  if (cfg.launchWithIRacing) applySleep(); // edit mode wakes the windows up even without iRacing
+  if (cfg.launchWithIRacing) applySleep();
   console.log(`[mode] ${on ? 'edit (clickable)' : 'locked (click-through)'}`);
   for (const w of wins.values()) applyMode(w);
   updateVisibility();
   refreshTray();
 }
 
-// ---- Badges & mute ---------------------------------------------------------------------------
-// Briefly shows a badge inside a window (works while locked/click-through too).
 function flashBadge(w, text, ms = 1500) {
   if (!w) return;
   const js = `(() => {
@@ -800,7 +739,6 @@ function toggleMute(id) {
   setMuted(id, !spec.muted);
   changed(); updateVisibility(); syncMuteButtons();
 }
-// Hotkeys for a whole type: if anything of that type is audible, mute all of it; otherwise unmute all.
 function toggleMuteType(type) {
   const list = cfg.windows.filter((s) => s.type === type);
   if (!list.length) return;
@@ -819,14 +757,12 @@ ipcMain.on('toggle-mute', (e) => {
   if (w) toggleMute(w.id);
 });
 
-// Is there a caution / yellow right now (per the chosen mode)?
 function flagActive() {
-  if (Date.now() < previewUntil) return true; // tray "Preview a caution"
+  if (Date.now() < previewUntil) return true;
   if (sim.state !== 'connected') return false;
   const f = sim.flags;
   const caution = (f & (FLAG.caution | FLAG.cautionWaving)) !== 0;
   const local = (f & (FLAG.yellow | FLAG.yellowWaving)) !== 0;
-  // "Hide at one lap to green": treat the last caution lap as green already.
   if (cfg.cautionHideAt === 'onetogo' && (f & FLAG.oneLapToGreen)) return false;
   return cfg.showWhen === 'yellow' ? caution || local : caution;
 }
@@ -868,10 +804,6 @@ function updateVisibility() {
   applyStory();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Gameplay windows: single source or shuffle, each with its own switch timer
-// ---------------------------------------------------------------------------------------------
-// ---- Volume, pausing hidden windows, performance mode -----------------------------------------
 const FEED_VOLUME_JS = (v) => `(() => {
   window.__brainrotVol = ${v};
   const set = (el) => { try { el.volume = window.__brainrotVol; } catch {} };
@@ -898,9 +830,6 @@ function setWindowVolume(id, v) {
   changed();
 }
 
-// Hidden windows stop playing – saves CPU/GPU for the sim (important in caution mode).
-// Free memory: a gameplay or feed window that has been hidden for a while drops its page (Instagram,
-// YouTube) and loads it again when it's shown. Chat, aura and Now Playing are small and keep running.
 function freeHiddenWindows() {
   const mins = Number(cfg.freeHidden ?? 3);
   if (!mins) return;
@@ -922,7 +851,7 @@ function applyPaused(w) {
 
 function setPerformance(on) {
   cfg.performance = on; changed();
-  for (const w of wins.values()) if (w.type === 'gameplay') startGameplay(w); // reload with the new quality
+  for (const w of wins.values()) if (w.type === 'gameplay') startGameplay(w);
   notify('Performance mode', on ? 'On – lower video quality and 30 fps sims, to leave more GPU for iRacing.' : 'Off – full quality.');
 }
 
@@ -963,7 +892,6 @@ function loadSource(w, src) {
 
 const playKey = (spec) => JSON.stringify([spec.play, spec.play === 'shuffle' ? spec.shuffleFrom : null]);
 
-// (Re)start a gameplay window with a freshly picked source.
 function startGameplay(w) {
   if (!w || w.type !== 'gameplay') return;
   w.playKey = playKey(specOf(w.id) || {});
@@ -977,7 +905,6 @@ function startGameplay(w) {
   refreshTray();
 }
 
-// Switch to something else: another source when shuffling, otherwise another video / new round.
 function switchGameplay(w) {
   if (!w || w.type !== 'gameplay') return;
   const spec = specOf(w.id);
@@ -992,16 +919,13 @@ function startSwitchTimers() {
   setInterval(() => {
     for (const w of wins.values()) {
       const spec = specOf(w.id);
-      if (w.type !== 'gameplay' || !spec?.enabled || w.unloaded || !w.win.isVisible()) continue; // no switching while hidden
+      if (w.type !== 'gameplay' || !spec?.enabled || w.unloaded || !w.win.isVisible()) continue;
       const secs = Number(spec.switchEvery) || 0;
       if (secs > 0 && Date.now() - w.gp.startedAt >= secs * 1000) switchGameplay(w);
     }
   }, 5000);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Story reader (a transparent layer on top of one gameplay window)
-// ---------------------------------------------------------------------------------------------
 let storyView = null;
 let storyHost = null;
 let stories = [];
@@ -1044,8 +968,8 @@ function attachStory() {
 
 function cleanText(s) {
   return String(s || '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')      // markdown links
-    .replace(/https?:\/\/\S+/g, '')               // bare urls
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#x200B;/g, '')
     .replace(/[*_~`>#^|]/g, '')
     .replace(/\s+/g, ' ')
@@ -1094,8 +1018,7 @@ function pushStories() {
 }
 
 function applyStory() {
-  // The story layer page only exists while stories are on.
-  if (cfg.story.enabled && !storyView) { if (app.isReady()) { makeStoryView(); attachStory(); } return; } // its load calls back here
+  if (cfg.story.enabled && !storyView) { if (app.isReady()) { makeStoryView(); attachStory(); } return; }
   if (!cfg.story.enabled && storyView) {
     detachStory();
     const v = storyView; storyView = null;
@@ -1112,12 +1035,8 @@ function applyStory() {
   ).catch(() => {});
 }
 
-// ---------------------------------------------------------------------------------------------
-// Radio (hidden window, sound only)
-// ---------------------------------------------------------------------------------------------
 let radioWin = null;
 function applyRadio(reload = true) {
-  // The hidden radio player only exists while a station is playing.
   const station = sleeping() ? null : RADIO_STATIONS[cfg.radio.station];
   if (!station) {
     if (radioWin) { const r = radioWin; radioWin = null; try { r.destroy(); } catch (e) { logError('close radio', e); } }
@@ -1141,9 +1060,6 @@ function applyRadio(reload = true) {
   updateVisibility();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Presets
-// ---------------------------------------------------------------------------------------------
 function allPresets() {
   const custom = CUSTOM_SLOTS.filter((id) => cfg.customPresets?.[id])
     .map((id, i) => ({ id, label: cfg.customPresets[id].label || `Custom ${i + 1}`, s: cfg.customPresets[id].s }));
@@ -1175,7 +1091,6 @@ async function applyPreset(presetId) {
   if (!p) return;
   const before = { radio: cfg.radio.station, storySource: cfg.story.source, performance: cfg.performance, showWhen: cfg.showWhen, preset: cfg.activePreset };
   const { windows, bounds, layout, ...rest } = clone(p.s);
-  // Only the caution preset changes when the overlay shows; leaving it restores the previous choice.
   if (rest.showWhen && before.showWhen !== rest.showWhen) cfg.showWhenBeforePreset = before.showWhen;
   if (!rest.showWhen && before.preset === 'caution' && cfg.showWhenBeforePreset) { rest.showWhen = cfg.showWhenBeforePreset; delete cfg.showWhenBeforePreset; }
   cfg = merge(cfg, rest);
@@ -1190,7 +1105,6 @@ async function applyPreset(presetId) {
   if (cfg.showWhen !== before.showWhen) { lastFlagActive = !(needsFlags() && flagActive()); onFlagsChanged(); }
   if (cfg.radio.station !== before.radio) applyRadio(true); else applyRadio(false);
   if (cfg.story.source !== before.storySource) loadStories(true);
-  // First time this preset is used: arrange its windows neatly.
   if (layout && cfg.windows.some((s) => !cfg.bounds?.[s.id])) arrangeWindows(layout, true);
   updateVisibility();
   saveSoon(); refreshTray();
@@ -1206,9 +1120,6 @@ function nextPreset() {
   applyPreset(list[(i + 1) % list.length].id);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Adding / removing windows
-// ---------------------------------------------------------------------------------------------
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.floor(Math.random() * 1e3)}`;
 
 function addWindow(spec) {
@@ -1217,7 +1128,7 @@ function addWindow(spec) {
   changed();
   syncWindows();
   syncFlagReader();
-  setEditMode(true); // so you can put it where you want
+  setEditMode(true);
   if (spec.type === 'feed') checkLogin();
 }
 
@@ -1229,9 +1140,6 @@ function removeWindow(id) {
   syncFlagReader();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Feed windows (Reels / TikTok / Shorts) with auto-advance
-// ---------------------------------------------------------------------------------------------
 const FIND_BEST_VIDEO = `
   const vids = [...document.querySelectorAll('video')];
   let best = null, bestArea = 0;
@@ -1266,27 +1174,23 @@ const SCROLL_JS = `(() => {
   return 'window';
 })()`;
 
-// ---- Login handling -------------------------------------------------------------------------
-// All feed windows share one persistent session ("persist:feed"), so one login covers every feed
-// window and survives restarts. Cookies are flushed to disk as soon as they change.
 const LOGIN_COOKIE = {
   instagram: { domain: 'instagram.com', name: 'sessionid', site: 'Instagram', required: true },
   tiktok: { domain: 'tiktok.com', name: 'sessionid', site: 'TikTok', required: false },
   shorts: { domain: 'youtube.com', name: 'SID', site: 'YouTube', required: false },
 };
 const feedSession = () => session.fromPartition('persist:feed');
-const loggedIn = {}; // platform -> bool
+const loggedIn = {};
 
 async function platformLoggedIn(platform) {
   const c = LOGIN_COOKIE[platform];
-  if (!c || !c.required) return true; // works logged-out, or custom URL we can't check
+  if (!c || !c.required) return true;
   const cookies = await feedSession().cookies.get({ name: c.name });
   return cookies.some((k) => k.domain.replace(/^\./, '').endsWith(c.domain) && k.value);
 }
 async function refreshLoginState() {
   for (const p of Object.keys(LOGIN_COOKIE)) loggedIn[p] = await platformLoggedIn(p);
 }
-// Unlock and ask to log in if an enabled feed window needs a login we don't have.
 async function checkLogin() {
   await refreshLoginState();
   const need = cfg.windows.find((s) => s.type === 'feed' && s.enabled && loggedIn[s.platform] === false);
@@ -1329,8 +1233,6 @@ function loadFeed(w) {
   setFrameLabel(w);
 }
 
-// One probe per page at a time: a page that is still loading queues scripts until it finishes,
-// so polling it every second used to pile up waiting calls (and listeners) without limit.
 const probing = new WeakMap();
 function probe(wc) {
   if (!wc || wc.isDestroyed()) return Promise.resolve(null);
@@ -1343,9 +1245,6 @@ function probe(wc) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const USER_PAUSE_MS = 20000;
 
-// Move a feed window to the next clip. Tries ArrowDown, scrolling the clip's scroll container, then
-// a mouse-wheel event – stopping as soon as the clip on screen changes. Everything is injected into
-// the page itself, never the OS keyboard/mouse, so iRacing is unaffected.
 async function nextClip(w, reason = 'manual') {
   if (!w || w.type !== 'feed' || w.adv.busy) return;
   const adv = w.adv;
@@ -1392,9 +1291,9 @@ async function tickFeed(w) {
   const spec = specOf(w.id);
   const adv = w.adv;
   if (!spec || !spec.enabled || !spec.autoAdvance || !overlayVisible() || adv.busy || w.closing) return;
-  if (loggedIn[spec.platform] === false) return;               // don't type into a login form
-  if (Date.now() - w.lastUserInput < USER_PAUSE_MS) return;     // you're using it yourself
-  if (adv.probing) return;                                      // last check hasn't answered yet (page still loading)
+  if (loggedIn[spec.platform] === false) return;
+  if (Date.now() - w.lastUserInput < USER_PAUSE_MS) return;
+  if (adv.probing) return;
   adv.probing = true;
   let r;
   try { r = await probe(w.view.webContents); } finally { adv.probing = false; }
@@ -1410,12 +1309,11 @@ async function tickFeed(w) {
   if (r.key !== adv.key) { Object.assign(adv, { key: r.key, lastT: r.t, since: now, loops: 0 }); return; }
   if (now - adv.lastNext < 2500) { adv.lastT = r.t; return; }
 
-  if (adv.lastT > 1 && r.t + 1 < adv.lastT) adv.loops++; // playhead jumped back => clip looped
+  if (adv.lastT > 1 && r.t + 1 < adv.lastT) adv.loops++;
   adv.lastT = r.t;
 
   const fixedSecs = Number(spec.advanceAfter);
   if (fixedSecs > 0) {
-    // Timed mode: move on every N seconds, whether the clip has finished or not.
     if (now - adv.since >= fixedSecs * 1000) nextClip(w, `every ${fixedSecs}s`);
     return;
   }
@@ -1424,32 +1322,52 @@ async function tickFeed(w) {
   else if (maxMs && now - adv.since > maxMs) nextClip(w, 'max time reached');
 }
 
-// ---------------------------------------------------------------------------------------------
-// iRacing detection
-// ---------------------------------------------------------------------------------------------
 function pollIRacing() {
   if (process.platform !== 'win32') return;
   execFile('tasklist', ['/NH', '/FO', 'CSV'], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
     const list = (out || '').toLowerCase();
     const running = !err && cfg.iracingProcesses.some((p) => list.includes(`"${p.toLowerCase()}"`));
     if (running !== iracingRunning) { iracingRunning = running; refreshTray(); applySleep(); }
-    updateVisibility(); // also re-asserts always-on-top
+    updateVisibility();
   });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Music: what's playing, for the Now Playing window and the chat
-//
-// Windows: the system media controls (what the volume-key pop-up shows) via a small PowerShell script,
-// Spotify first, any other player otherwise. macOS: Spotify's AppleScript. Plus fake test songs.
-// The music itself keeps playing in Spotify; this only reads it and sends play / pause / next / previous.
-// ---------------------------------------------------------------------------------------------
-const MEDIA_READER_PS = String.raw`
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+const MEDIA_PS_AWAIT = String.raw`
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -like 'IAsyncOperation?1' })[0]
 function Await($op, [Type]$t) { $task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); if ($task.Wait(3000)) { $task.Result } else { $null } }
+`;
+const MEDIA_PS_COMMAND = String.raw`
+function Invoke-MediaCommand($s, $cmd) {
+  $op = $null
+  if ($cmd -eq 'toggle') { $op = $s.TryTogglePlayPauseAsync() }
+  elseif ($cmd -eq 'next') { $op = $s.TrySkipNextAsync() }
+  elseif ($cmd -eq 'prev') { $op = $s.TrySkipPreviousAsync() }
+  elseif ($cmd -eq 'rewind') {
+    $tl = $s.GetTimelineProperties(); $pos = $tl.Position
+    if ([string]$s.GetPlaybackInfo().PlaybackStatus -eq 'Playing' -and $tl.LastUpdatedTime.Year -gt 2000) { $pos = $pos + ([DateTimeOffset]::Now - $tl.LastUpdatedTime) }
+    $pos = $pos - [TimeSpan]::FromSeconds(10)
+    if ($pos -lt [TimeSpan]::Zero) { $pos = [TimeSpan]::Zero }
+    $op = $s.TryChangePlaybackPositionAsync($pos.Ticks)
+  }
+  if ($op) { [void](Await $op ([bool])) }
+}
+`;
+const MEDIA_ONESHOT_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+${MEDIA_PS_AWAIT}
+${MEDIA_PS_COMMAND}
+[void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+$mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
+$s = @($mgr.GetSessions()) | Where-Object { $_.SourceAppUserModelId -match 'spotify' } | Select-Object -First 1
+if (-not $s -and $env:BR_MEDIA_SOURCE -ne 'spotify') { $s = $mgr.GetCurrentSession() }
+if ($s) { Invoke-MediaCommand $s $env:BR_MEDIA_CMD }
+`;
+const MEDIA_READER_PS = String.raw`
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+${MEDIA_PS_AWAIT}
+${MEDIA_PS_COMMAND}
 [void][Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 [void][Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $mgr = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
@@ -1466,11 +1384,7 @@ while ($true) {
       $cmd = $cmdTask.Result
       if ($cmd -eq $null) { break }
       $cmdTask = $in.ReadLineAsync(); $force = $true
-      if ($s) {
-        $op = $null
-        if ($cmd -eq 'toggle') { $op = $s.TryTogglePlayPauseAsync() } elseif ($cmd -eq 'next') { $op = $s.TrySkipNextAsync() } elseif ($cmd -eq 'prev') { $op = $s.TrySkipPreviousAsync() }
-        if ($op) { [void](Await $op ([bool])); Start-Sleep -Milliseconds 350 }
-      }
+      if ($s) { Invoke-MediaCommand $s $cmd; Start-Sleep -Milliseconds 350 }
     }
     if (($n % 4) -eq 0 -or $force) {
       if (-not $s) { $out = '{"none":true}' }
@@ -1510,7 +1424,7 @@ const FAKE_SONGS = [
   ['Fuel Saving Arc', 'Lo-Fi Stewards', 'Beats To Lift And Coast To', 166], ['Meatball Flag', 'Tyre Whisperer', 'Held Together By Vibes', 198],
   ['Sector Two Goes Hard', 'Rev Limiter', 'BRAP BRAP', 152], ['Elevator Music From Pit Lane (Extended Version)', 'The Pace Car', 'Under Caution', 241],
 ];
-let media = { none: true };              // what's playing now (art = data/https URL or null)
+let media = { none: true };
 let mediaReader = null, mediaReaderSource = '', mediaMacTimer = null, mediaMacBusy = false, mediaFake = null;
 let mediaTrackKey = '', mediaTrackAt = 0, mediaLastArtist = '', mediaArtSentFor = '';
 const needsMedia = () => cfg.media?.enabled !== false && (cfg.windows.some((s) => s.type === 'music' && s.enabled)
@@ -1556,7 +1470,6 @@ function pollMacSpotify() {
   if (mediaMacBusy) return;
   mediaMacBusy = true;
   const { execFile } = require('child_process');
-  // Only ask Spotify when it's already running (asking a closed app would launch it).
   execFile('pgrep', ['-x', 'Spotify'], (notRunning) => {
     if (notRunning) { mediaMacBusy = false; setMedia({ none: true }); return; }
     execFile('osascript', ['-e', MAC_SPOTIFY], { timeout: 4000 }, (err, out) => {
@@ -1570,7 +1483,6 @@ function pollMacSpotify() {
   });
 }
 
-// Fake songs: try the window and the chat without any music app (Hub / tray / --simulate-music).
 function startFakeMedia(minutes = 3) {
   stopMediaReader();
   if (mediaFake) clearInterval(mediaFake.timer);
@@ -1582,13 +1494,14 @@ function startFakeMedia(minutes = 3) {
   f.timer = setInterval(() => {
     if (Date.now() > f.until) return stopFakeMedia();
     if (f.playing) f.pos += 1;
-    if (f.pos >= 25) { f.i++; f.pos = 0; emit(true); } else emit(false); // a new test song every 25 s
+    if (f.pos >= 25) { f.i++; f.pos = 0; emit(true); } else emit(false);
   }, 1000);
   f.command = (c) => {
     if (c === 'toggle') f.playing = !f.playing;
     if (c === 'next') { f.i++; f.pos = 0; f.playing = true; }
     if (c === 'prev') { f.i = Math.max(0, f.i - 1); f.pos = 0; f.playing = true; }
-    emit(c !== 'toggle');
+    if (c === 'rewind') f.pos = Math.max(0, f.pos - 10);
+    emit(c === 'next' || c === 'prev');
   };
   mediaFake = f;
   console.log('[music] test songs for', minutes, 'minutes');
@@ -1603,14 +1516,30 @@ function stopFakeMedia() {
   refreshTray();
 }
 
+let mediaOneShot = null, mediaOneShotNext = null;
+function mediaCommandWin(c) {
+  if (mediaOneShot) { mediaOneShotNext = c; return; }
+  const { spawn } = require('child_process');
+  const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(MEDIA_ONESHOT_PS, 'utf16le').toString('base64')],
+    { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, BR_MEDIA_CMD: c, BR_MEDIA_SOURCE: cfg.media?.source || 'auto' } });
+  mediaOneShot = p;
+  const kill = setTimeout(() => { try { p.kill(); } catch {} }, 8000);
+  p.stderr.on('data', (d) => logError('media command', d.toString().trim().slice(0, 300)));
+  p.on('exit', () => {
+    clearTimeout(kill); mediaOneShot = null;
+    if (mediaOneShotNext) { const n = mediaOneShotNext; mediaOneShotNext = null; mediaCommandWin(n); }
+  });
+}
 function mediaCommand(c) {
-  if (!['toggle', 'next', 'prev'].includes(c)) return;
+  if (!['toggle', 'next', 'prev', 'rewind'].includes(c)) return;
   if (mediaFake) return mediaFake.command(c);
   if (mediaReader) { try { mediaReader.stdin.write(c + '\n'); } catch (e) { logError('media command', e); } return; }
+  if (process.platform === 'win32') return mediaCommandWin(c);
   if (process.platform === 'darwin') {
-    const verb = { toggle: 'playpause', next: 'next track', prev: 'previous track' }[c];
+    const verb = { toggle: 'playpause', next: 'next track', prev: 'previous track',
+      rewind: 'if player position > 10 then\nset player position to (player position - 10)\nelse\nset player position to 0\nend if' }[c];
     require('child_process').execFile('pgrep', ['-x', 'Spotify'], (notRunning) => {
-      if (!notRunning) require('child_process').execFile('osascript', ['-e', `tell application "Spotify" to ${verb}`], { timeout: 4000 }, () => setTimeout(pollMacSpotify, 300));
+      if (!notRunning) require('child_process').execFile('osascript', ['-e', `tell application "Spotify"\n${verb}\nend tell`], { timeout: 4000 }, () => setTimeout(pollMacSpotify, 300));
     });
   }
 }
@@ -1636,9 +1565,8 @@ function setMedia(m) {
   } else if (!prev.none && prev.playing && !media.playing) musicEvent({ type: 'pause' });
   else if (!prev.none && !prev.playing && media.playing) musicEvent({ type: 'resume' });
   pushMedia();
-  if (prev.none || key !== `${prev.title}|${prev.artist}` || prev.playing !== media.playing) pushHub(); // the Hub only needs song / play-state changes
+  if (prev.none || key !== `${prev.title}|${prev.artist}` || prev.playing !== media.playing) pushHub();
 }
-// Sends what's playing to Now Playing windows (the cover only when it changes) and OBS sources.
 function pushMedia(full = false) {
   const withArt = full || mediaArtSentFor !== mediaTrackKey;
   if (withArt) mediaArtSentFor = mediaTrackKey;
@@ -1658,13 +1586,6 @@ function musicEvent(e) {
   for (const w of wins.values()) if (w.type === 'chat') w.view.webContents.executeJavaScript(`window.onMusic && onMusic(${JSON.stringify(e)})`).catch(() => {});
 }
 
-// ---------------------------------------------------------------------------------------------
-// iRacing flags (for "only during cautions")
-//
-// iRacing publishes live telemetry in a shared-memory block ("Local\IRSDKMemMapFileName", layout
-// from the iRacing SDK). A small PowerShell script built into Windows reads the SessionFlags value
-// 4× a second and prints it whenever it changes – no extra software, no native modules.
-// ---------------------------------------------------------------------------------------------
 const FLAG_READER_PS = String.raw`
 $ErrorActionPreference = 'Stop'
 try { Add-Type -AssemblyName System.Core } catch {}
@@ -1734,7 +1655,7 @@ while ($true) {
   Start-Sleep -Milliseconds 250
 }
 `;
-const sim = { state: 'nosim', flags: 0 };   // state: nosim | disconnected | noflags | connected
+const sim = { state: 'nosim', flags: 0 };
 let previewUntil = 0;
 let flagReader = null;
 let lastFlagActive = false;
@@ -1780,7 +1701,6 @@ function handleTelemetryLine(line) {
   onFlagsChanged();
 }
 
-// Called whenever the flags (or the preview) change.
 function onFlagsChanged() {
   const active = needsFlags() && flagActive();
   if (active !== lastFlagActive) {
@@ -1792,9 +1712,6 @@ function onFlagsChanged() {
   refreshTray();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Race events from telemetry → live chat, aura meter, event sounds, screen shake
-// ---------------------------------------------------------------------------------------------
 let prevT = null;
 let lapIncidents = 0;
 const aura = { total: 0, session: null };
@@ -1805,7 +1722,6 @@ const AURA_REASON = { overtake: 'overtake', lostPosition: 'lost a place', incide
   cleanLap: 'clean lap', green: 'survived the caution', checkered: 'finish', cleanStreak: 'clean streak', milestone: 'lap milestone',
   alongside: 'wheel to wheel', offTrack: 'grass inspection', blueFlag: 'getting lapped', blackFlag: 'black flag', meatball: 'held together by tape',
   lowFuel: 'running on fumes', limiter: 'cooking on the limiter', stalled: 'stalled it', finalMinutes: 'final minutes', pitStop: 'pit stop' };
-// Per-event cooldowns so a twitchy value can't spam the same reaction.
 const lastEvent = {};
 const cooled = (type, ms) => { if (Date.now() - (lastEvent[type] || 0) < ms) return false; lastEvent[type] = Date.now(); return true; };
 let limiterSince = 0, stallSince = 0, finalHype = '';
@@ -1823,7 +1739,6 @@ function onTelemetry(t) {
   prevT = t;
   const key = `${t.SessionUniqueID}/${t.SessionNum}`;
   if (aura.session !== key) {
-    // New session: fresh aura, and don't fire events from the first sample.
     aura.session = key; aura.total = 0; lapIncidents = 0; cleanStreak = 0; pushAuraAll({ reset: true });
     return;
   }
@@ -1855,7 +1770,6 @@ function onTelemetry(t) {
     if (t.Lap % 10 === 0) setTimeout(() => raceEvent({ type: 'milestone', lap: t.Lap }), 2500);
   }
   if (t.PlayerCarMyIncidentCount > p.PlayerCarMyIncidentCount) cleanStreak = 0;
-  // A car right beside you (the spotter's "car left/right"): suspense, at most every 25 s.
   const beside = (v) => v >= 2 && v <= 6;
   if (isRace && racing && !t.OnPitRoad && beside(t.CarLeftRight) && !beside(p.CarLeftRight) && Date.now() - lastAlongside > 25000) {
     lastAlongside = Date.now();
@@ -1867,7 +1781,6 @@ function onTelemetry(t) {
   if (!caution(t.SessionFlags) && caution(p.SessionFlags) && t.SessionState === 4) raceEvent({ type: 'green' });
   if (isRace && (t.SessionFlags & FLAG.checkered) && !(p.SessionFlags & FLAG.checkered)) raceEvent({ type: 'checkered', pos: t.PlayerCarPosition });
 
-  // More reactions (values that are missing from older data simply never trigger).
   const rising = (bit) => (t.SessionFlags & bit) && !(p.SessionFlags & bit);
   if (racing && t.PlayerTrackSurface === TRACK.offTrack && p.PlayerTrackSurface === TRACK.onTrack && !t.OnPitRoad && cooled('offTrack', 8000)) raceEvent({ type: 'offTrack' });
   if (isRace && rising(FLAG.blue) && cooled('blueFlag', 20000)) raceEvent({ type: 'blueFlag' });
@@ -1882,7 +1795,6 @@ function onTelemetry(t) {
   if (isRace && t.SessionState === 4 && p.SessionTimeRemain > 300 && t.SessionTimeRemain <= 300 && t.SessionTimeRemain > 0 && finalHype !== key) {
     finalHype = key; raceEvent({ type: 'finalMinutes' });
   }
-  // Pit stop timer: time spent in the pit box.
   if (t.PlayerTrackSurface === TRACK.inPitStall && p.PlayerTrackSurface !== TRACK.inPitStall) { stallSince = Date.now(); raceEvent({ type: 'pitStall' }); }
   if (t.PlayerTrackSurface !== TRACK.inPitStall && p.PlayerTrackSurface === TRACK.inPitStall && stallSince) {
     const secs = (Date.now() - stallSince) / 1000; stallSince = 0;
@@ -1891,19 +1803,16 @@ function onTelemetry(t) {
   spotterWatch(t, p, isRace && racing && !t.OnPitRoad);
 }
 
-// ---- Fake spotter: a radio voice calling cars beside you (and a few flags) ----------------------
-// CarLeftRight: 1 clear, 2 car left, 3 car right, 4 three wide, 5 two cars left, 6 two cars right.
 let spotSaid = 1, spotLastAt = 0, spotTimer = null;
 function spotterWatch(t, p, active) {
   if (!active) { clearTimeout(spotTimer); spotTimer = null; spotSaid = 1; return; }
   const v = t.CarLeftRight;
   if (v === p.CarLeftRight || v < 1 || v > 6) return;
   clearTimeout(spotTimer);
-  // Wait a moment so a car that's only there for a blink doesn't get a call.
   spotTimer = setTimeout(() => {
     if (!prevT || prevT.CarLeftRight !== v || v === spotSaid) return;
-    if (v === 1 && spotSaid === 1) return;               // "clear" only after a car was called
-    if (v !== 1 && Date.now() - spotLastAt < 1800) return; // don't machine-gun car calls
+    if (v === 1 && spotSaid === 1) return;
+    if (v !== 1 && Date.now() - spotLastAt < 1800) return;
     spotSaid = v; spotLastAt = Date.now();
     spotCall({ car: v });
   }, v === 1 ? 500 : 350);
@@ -1927,7 +1836,6 @@ function pushAuraAll(extra = {}) {
 }
 
 function raceEvent(e, opts = {}) {
-  // Add live context (lap, total incidents, position) so the chat can use it in its lines.
   if (prevT) e = { lap: prevT.Lap > 0 ? prevT.Lap : undefined, total: prevT.PlayerCarMyIncidentCount, pos: prevT.PlayerCarPosition > 0 ? prevT.PlayerCarPosition : undefined, ...e };
   if (e.type !== 'stop') console.log(`[race] ${e.type}${e.amount ? ' x' + e.amount : ''}${e.pos ? ' P' + e.pos : ''}`);
   let delta = AURA_DELTAS[e.type] || 0;
@@ -1936,17 +1844,16 @@ function raceEvent(e, opts = {}) {
   if (e.type === 'incident') delta *= e.amount || 1;
   if (e.type === 'checkered') delta = e.pos === 1 ? 10000 : e.pos <= 3 ? 5000 : 1500;
   if (e.type === 'pitStop') delta = e.secs < 20 ? 400 : e.secs > 40 ? -300 : 100;
-  if (delta > 0 && finalHype && prevT && finalHype === `${prevT.SessionUniqueID}/${prevT.SessionNum}`) delta *= 2; // final minutes: double gains
+  if (delta > 0 && finalHype && prevT && finalHype === `${prevT.SessionUniqueID}/${prevT.SessionNum}`) delta *= 2;
   if (delta) { aura.total += delta; pushAuraAll({ delta, reason: AURA_REASON[e.type] }); }
   for (const w of wins.values()) if (w.type === 'chat') w.view.webContents.executeJavaScript(`window.onRaceEvent && onRaceEvent(${JSON.stringify(e)})`).catch(() => {});
   broadcast({ kind: 'race', event: e });
   if (opts.quiet) { if (!fxWin || fxWin.isDestroyed()) return; fxWin.webContents.executeJavaScript("fx.play({ type: 'stop' })").catch(() => {}); return; }
   playFx(e);
-  if (SPOT_EVENTS.includes(e.type)) setTimeout(() => spotCall({ event: e.type }), 2600); // after the hype voice line
+  if (SPOT_EVENTS.includes(e.type)) setTimeout(() => spotCall({ event: e.type }), 2600);
   if (e.type === 'incident' && cfg.fx.enabled && cfg.fx.shake && overlayVisible()) shakeWindows(Math.min(3, e.amount || 1));
 }
 
-// ---- Event sounds (hidden window) -----------------------------------------------------------
 let fxWin = null;
 function makeFxWindow() {
   fxWin = new BrowserWindow({ show: false, width: 300, height: 200, skipTaskbar: true,
@@ -1955,7 +1862,6 @@ function makeFxWindow() {
   fxWin.on('close', (e) => { if (!quitting) e.preventDefault(); });
   updateVisibility();
 }
-// The sound engine page only exists while event sounds are on.
 function syncFx() {
   if (!app.isReady()) return;
   if (cfg.fx?.enabled && !fxWin) makeFxWindow();
@@ -1968,7 +1874,6 @@ function playFx(e) {
   fxWin.webContents.executeJavaScript(`fx.play(${JSON.stringify(e)}, ${JSON.stringify(opts)})`).catch(() => {});
 }
 
-// ---- Screen shake on crashes ----------------------------------------------------------------
 let shaking = false;
 function shakeWindows(size = 1) {
   if (shaking) return;
@@ -1988,7 +1893,6 @@ function shakeWindows(size = 1) {
   }, 35);
 }
 
-// ---- Simulated race (tray menu / --simulate-race): try chat, aura and sounds without iRacing ----
 let simTimer = null;
 function simulateRace() {
   if (simTimer) return;
@@ -2007,7 +1911,7 @@ function simulateRace() {
     [27, { SessionFlags: 0x100004 }], [28.5, { SessionFlags: 0x4 }], [29, { FuelLevelPct: 0.06 }], [31, { SessionTimeRemain: 290 }],
     [38, { SessionFlags: 0x5, SessionState: 5 }], [44, null],
   ];
-  steps.sort((a, b) => a[0] - b[0]); // play the steps in time order
+  steps.sort((a, b) => a[0] - b[0]);
   const t0 = Date.now();
   let i = 0;
   console.log('[sim] simulated race started');
@@ -2023,7 +1927,6 @@ function simulateRace() {
   }, 250);
 }
 
-// ---- Launch with iRacing: sleep (no windows) while the sim isn't running ---------------------
 const sleeping = () => process.platform === 'win32' && !!cfg.launchWithIRacing && !iracingRunning && !editMode;
 let wasSleeping = null;
 function applySleep() {
@@ -2041,7 +1944,6 @@ function setLaunchWithIRacing(on) {
   if (on) notify('Launch with iRacing', 'The app now starts with Windows and sleeps in the tray – no windows, almost no resources – until iRacing starts.');
 }
 
-// ---- OBS mode: normal (capturable) windows instead of tool windows ----------------------------
 function setObsMode(on) {
   cfg.obsMode = on; changed();
   if (process.platform === 'win32') { for (const w of [...wins.values()]) destroyWindow(w); syncWindows(); }
@@ -2056,15 +1958,12 @@ function previewCaution(seconds = 20) {
 
 function setShowWhen(mode) {
   cfg.showWhen = mode; saveSoon();
-  lastFlagActive = !(needsFlags() && flagActive()); // force a fresh evaluation
+  lastFlagActive = !(needsFlags() && flagActive());
   syncFlagReader();
   onFlagsChanged();
   updateVisibility();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Tray
-// ---------------------------------------------------------------------------------------------
 let tray = null;
 let quitting = false;
 
@@ -2099,7 +1998,6 @@ const volumeItem = (spec) => ({
   submenu: [100, 75, 50, 25, 10].map((v) => radioItem(`${v}%`, Number(spec.volume ?? 100) === v, () => setWindowVolume(spec.id, v))),
 });
 
-// Chat speed = how big the fake audience is.
 const CHAT_SIZES = [
   ['Tiny stream – about 10 viewers (a message every few seconds)', 10],
   ['Small stream – about 100 viewers', 100],
@@ -2130,7 +2028,7 @@ function simpleMenu(spec) {
       { label: `Layout (${({ card: 'Card', compact: 'Compact', vinyl: 'Vinyl' })[spec.layout || 'card']})`, submenu: [['card', 'Card'], ['compact', 'Compact strip'], ['vinyl', 'Spinning vinyl']].map(([v, l]) =>
         radioItem(l, (spec.layout || 'card') === v, () => setWindowProp(spec.id, 'layout', v))) },
       { label: 'Play / pause', click: () => mediaCommand('toggle') }, { label: 'Next song', click: () => mediaCommand('next') },
-      { label: 'Previous song', click: () => mediaCommand('prev') }, { label: 'Try with test songs', click: () => startFakeMedia() },
+      { label: 'Previous song', click: () => mediaCommand('prev') }, { label: 'Rewind 10 seconds', click: () => mediaCommand('rewind') }, { label: 'Try with test songs', click: () => startFakeMedia() },
     ] : []),
     { type: 'separator' },
     { label: 'Remove this window', click: () => removeWindow(spec.id) },
@@ -2191,7 +2089,7 @@ function arrangeWindows(mode, quiet = false) {
   const auras = specs.filter((s) => SMALL.includes(s.type));
   const n = tiles.length;
   const smallSize = (s) => (s.type === 'music' ? musicSize(s) : { width: 340, height: 150 });
-  const top = auras.length ? Math.max(...auras.map((s) => smallSize(s).height)) + m : 0; // aura meters + now playing sit at the top centre
+  const top = auras.length ? Math.max(...auras.map((s) => smallSize(s).height)) + m : 0;
   const out = {};
   if (n && mode === 'sides') {
     const perSide = Math.ceil(n / 2), rows = Math.min(3, perSide);
@@ -2290,7 +2188,6 @@ function feedMenu(spec) {
   ];
 }
 
-// Menus are plain text: strip every emoji from labels (and the tooltip).
 const EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}⃣]/gu;
 const plain = (s) => String(s).replace(EMOJI, '').replace(/\s{2,}/g, ' ').replace(/^\s*[–-]\s*/, '').trim();
 function noEmoji(items) {
@@ -2301,9 +2198,6 @@ function noEmoji(items) {
   return items;
 }
 
-// The menu is rebuilt on the next tick (never while it is still handling a click), and every click
-// handler runs after the menu has closed – replacing a menu from inside its own click handler can
-// crash the app.
 let trayTimer = null;
 let trayMenu = null;
 function refreshTray() {
@@ -2434,7 +2328,6 @@ function buildTray() {
 }
 
 function createTray() {
-  // Small hand-drawn tray icon (tray.png + tray@2x.png for sharp screens); falls back to the app icon.
   const small = nativeImage.createFromPath(path.join(__dirname, 'build', 'tray.png'));
   tray = new Tray(small.isEmpty() ? appIcon().resize({ width: 16, height: 16 }) : small);
   tray.on('click', () => tray.popUpContextMenu());
@@ -2442,10 +2335,6 @@ function createTray() {
   refreshTray();
 }
 
-// ---------------------------------------------------------------------------------------------
-// Controls: every action can have a keyboard shortcut (cfg.hotkeys) and/or a wheel / button-box
-// button (cfg.buttons). Actions act on every window of their type.
-// ---------------------------------------------------------------------------------------------
 const eachWin = (type, fn) => { for (const w of wins.values()) if (w.type === type && specOf(w.id)?.enabled) fn(w); };
 const ACTIONS = {
   next: { label: 'Next reel / TikTok / Short', run: (via) => eachWin('feed', (w) => nextClip(w, via)) },
@@ -2458,9 +2347,10 @@ const ACTIONS = {
   editMode: { label: 'Edit layout / lock', run: () => setEditMode(!editMode) },
   openHub: { label: 'Open the iBrainrot Hub (settings)', run: () => openHub() },
   panic: { label: 'Panic – hide everything and mute (again to bring it back)', run: togglePanic },
-  musicToggle: { label: 'Music: play / pause', run: () => mediaCommand('toggle') },
-  musicNext: { label: 'Music: next song', run: () => mediaCommand('next') },
-  musicPrev: { label: 'Music: previous song', run: () => mediaCommand('prev') },
+  musicToggle: { label: 'Music (Spotify): play / pause', run: () => mediaCommand('toggle') },
+  musicNext: { label: 'Music (Spotify): next song', run: () => mediaCommand('next') },
+  musicPrev: { label: 'Music (Spotify): previous song / back to the start', run: () => mediaCommand('prev') },
+  musicRewind: { label: 'Music (Spotify): rewind 10 seconds', run: () => mediaCommand('rewind') },
 };
 
 function runAction(action, via) {
@@ -2482,15 +2372,12 @@ function registerHotkeys(quiet = false) {
   return failed;
 }
 
-// Wheel / button-box buttons are read in the overlay windows (Gamepad API); a press arrives here.
 const lastPad = {};
 ipcMain.on('pad-action', (_e, action) => {
-  if (Date.now() - (lastPad[action] || 0) < 300) return; // several windows report the same press
+  if (Date.now() - (lastPad[action] || 0) < 300) return;
   lastPad[action] = Date.now();
   runAction(action, 'wheel button');
 });
-// Wheel / button-box buttons are read by one small hidden page (ui/pad.html), which only exists while at
-// least one action has a button bound. Pass one page to update just that page.
 let padWin = null;
 function syncPadBindings(only) {
   const buttons = cfg.buttons || {};
@@ -2510,13 +2397,11 @@ function syncPadBindings(only) {
   send(padWin?.webContents);
 }
 
-// Feed windows' own "Next" button (edit mode).
 ipcMain.on('frame-next', (e) => {
   const w = [...wins.values()].find((x) => x.bar?.webContents === e.sender);
   if (w) nextClip(w, 'button');
 });
 
-// ---- The "press a key or a wheel button" window ----------------------------------------------
 let bindWin = null;
 let bindAction = null;
 const prettyKey = (accel) => (accel ? accel.replace(/Control/g, 'Ctrl').replace(/\+/g, ' + ') : '');
@@ -2535,7 +2420,7 @@ function openBindWindow(action) {
   bindWin.once('ready-to-show', () => { bindWin.show(); bindWin.focus(); });
   bindWin.webContents.on('did-finish-load', () => themeApp(bindWin.webContents));
   bindWin.on('closed', () => { bindWin = null; registerHotkeys(true); });
-  globalShortcut.unregisterAll(); // so pressing an existing shortcut can be captured
+  globalShortcut.unregisterAll();
 }
 
 ipcMain.handle('bind-info', () => ({
@@ -2547,7 +2432,6 @@ ipcMain.handle('bind-info', () => ({
 ipcMain.handle('bind-set-key', (_e, accel) => {
   const other = Object.keys(ACTIONS).find((a) => a !== bindAction && cfg.hotkeys?.[a] === accel);
   if (other) return { ok: false, message: `${prettyKey(accel)} is already used for “${ACTIONS[other].label}”.` };
-  // make sure the OS lets us have it
   let ok = false;
   try { ok = globalShortcut.register(accel, () => {}); } catch {}
   globalShortcut.unregisterAll();
@@ -2580,12 +2464,6 @@ function controlsMenu() {
   });
 }
 
-// ---------------------------------------------------------------------------------------------
-// Boot
-// ---------------------------------------------------------------------------------------------
-// ---------------------------------------------------------------------------------------------
-// Themes
-// ---------------------------------------------------------------------------------------------
 const themeApp = (wc) => wc?.executeJavaScript(`window.applyBrTheme && applyBrTheme('app', ${JSON.stringify(cfg.theme?.app || 'brainrot')});
   window.applyBrStyle && applyBrStyle(${JSON.stringify(cfg.theme?.style || 'paint')});
   window.applyBrFont && applyBrFont(${JSON.stringify(paintFontStack())})`).catch(() => {});
@@ -2603,9 +2481,6 @@ function applyThemes() {
   broadcast({ kind: 'theme', chat: cfg.theme?.chat, aura: cfg.theme?.aura, font: paintFontStack(), style: cfg.theme?.style || 'paint', app: cfg.theme?.app || 'brainrot' });
 }
 
-// ---------------------------------------------------------------------------------------------
-// iBrainrot Hub – the main settings window
-// ---------------------------------------------------------------------------------------------
 let hubWin = null;
 function openHub() {
   if (hubWin && !hubWin.isDestroyed()) { hubWin.show(); hubWin.focus(); return; }
@@ -2618,7 +2493,7 @@ function openHub() {
   win.loadFile(path.join(UI, 'settings.html'));
   win.once('ready-to-show', () => { win.show(); win.focus(); });
   win.webContents.on('did-finish-load', () => themeApp(win.webContents));
-  win.on('closed', () => { if (hubWin === win) hubWin = null; }); // closing frees it completely; reopening takes a moment
+  win.on('closed', () => { if (hubWin === win) hubWin = null; });
 }
 
 function hubState() {
@@ -2654,7 +2529,6 @@ function pushHub() {
   }, 120);
 }
 
-// Change one global setting from the hub, with the same side effects as the tray menu.
 function applySetting(pathStr, value) {
   const [a, b] = String(pathStr).split('.');
   switch (a) {
@@ -2680,7 +2554,6 @@ function applySetting(pathStr, value) {
   return { ok: true };
 }
 
-// Change one setting of one window.
 function setWindowProp(id, key, value) {
   const spec = specOf(id), w = wins.get(id);
   if (!spec) return { ok: false, message: 'That window no longer exists.' };
@@ -2782,8 +2655,8 @@ if (!app.requestSingleInstanceLock()) {
     syncFx();
     syncPadBindings();
     applySleep();
-    setInterval(() => broadcast({ kind: 'ping' }), 20000); // keeps OBS event streams alive
-    saveSoon(); // writes migrated settings in the new format
+    setInterval(() => broadcast({ kind: 'ping' }), 20000);
+    saveSoon();
 
     createTray();
     registerHotkeys();
@@ -2791,12 +2664,9 @@ if (!app.requestSingleInstanceLock()) {
     startSwitchTimers();
     setInterval(freeHiddenWindows, 20000);
     watchLogin();
-    // Instagram embeds a hidden facebook.com login-sync frame that runs in its own process (~100 MB);
-    // the feed doesn't need it, so that one frame is skipped.
     feedSession().webRequest.onBeforeRequest({ urls: ['*://*.facebook.com/instagram/login_sync/*'] },
       (d, cb) => cb({ cancel: d.resourceType === 'subFrame' }));
     if (process.argv.includes('--feed-debug')) {
-      // Every 10 s: log what each window shows and save snapshots next to settings.json.
       setInterval(async () => {
         for (const w of wins.values()) {
           const img = await w.view.webContents.capturePage().catch(() => null);
@@ -2812,7 +2682,6 @@ if (!app.requestSingleInstanceLock()) {
     if (process.argv.includes('--simulate-race')) setTimeout(simulateRace, 3000);
     if (process.argv.includes('--simulate-music')) setTimeout(startFakeMedia, 2000);
     if (process.argv.includes('--simulate-flags')) {
-      // Developer aid: a fake race – green, caution at 6 s, one to go at 14 s, green at 20 s, caution again at 28 s.
       const seq = [[0, 0x4], [6, 0xC000], [14, 0x4200], [20, 0x4], [28, 0xC000], [36, 0x4]];
       const t0 = Date.now();
       setInterval(() => {
@@ -2823,11 +2692,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     setInterval(() => { if (cfg.story.enabled) loadStories(); }, 30 * 60 * 1000);
 
-    // --preset=<id> (e.g. a desktop shortcut "iBrainrot.exe --preset=wall") starts in that preset.
     const presetArg = process.argv.find((a) => a.startsWith('--preset='));
     if (presetArg) await applyPreset(presetArg.slice('--preset='.length));
 
-    // Start unlocked (clickable) on first launch, when positions are missing, or when a login is needed.
     const ok = await checkLogin();
     if (ok) setEditMode(firstRun || cfg.windows.some((s) => !cfg.bounds?.[s.id]));
     if (firstRun) openHub();
@@ -2836,5 +2703,5 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on('before-quit', () => { quitting = true; stopFlagReader(); stopMediaReader(); feedSession().cookies.flushStore(); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('window-all-closed', () => {}); // keep running in the tray
+  app.on('window-all-closed', () => {});
 }

@@ -1,4 +1,3 @@
-// More original chat lines: caution, green, pits, laps, start, finish, win. Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('caution', [
     'yellow yellow yellow', 'caution is out', 'full course yellow', 'FCY', 'here comes the pace car', 'pace car deployed', 'pace car is out',

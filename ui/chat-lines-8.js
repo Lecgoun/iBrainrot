@@ -1,8 +1,5 @@
-// Original meme / brainrot / spam chat lines. Merged into CHAT_LINES without duplicates.
-// "spam" is used much more in big (fast) chats.
 (function (add) {
   add('ambient', [
-    // meme formats (all original wording)
     'nobody: … absolutely nobody: … the plinko ball: 100x', 'me pretending to watch the race while watching the marbles',
     'POV: you blinked and he lost 3 places', 'POV: the wall sees him coming', 'POV: you\'re the pace car and nobody respects you',
     'POV: you\'re the soap and the knife is coming', 'POV: your attention span after 4 hours of this', 'POV: the logo 1 pixel from the corner',
@@ -20,7 +17,6 @@
     'this is my roman empire now', 'the marble race is my roman empire', 'the soap is my roman empire', 'pit stops are my roman empire',
     'living rent free: the sad trombone', 'unpaid intern: the pace car', 'CEO of brainrot: this stream', 'employee of the month: the wall',
     'manager of vibes: chat', 'head of security: the stewards (asleep)', 'chief aura officer: him', 'intern: the ring escape ball',
-    // brainrot nonsense
     'plinko is my second language', 'aura farming in 4k', 'mewing at the apex', 'looksmaxxing the racing line', 'goofing? no, GOING',
     'rizzing up the pace car', 'the pace car has unspoken rizz', 'the wall has negative rizz', 'he\'s got that apex dawg in him',
     'he\'s got that pit lane energy', 'he\'s got that plinko luck', 'he\'s got that sand drain calm', 'big apex energy', 'small wall energy',
@@ -37,7 +33,6 @@
     'my brain is a plinko board', 'my thoughts are marbles', 'my sleep schedule is falling sand', 'my life is a bouncing logo',
     'I am the ring escape ball', 'I am the soap', 'I am the pace car', 'I am the wall (unfortunately)', 'we are all the sand',
     'existential plinko', 'philosophical marble', 'deep thoughts with the bouncing logo', 'soap ASMR changed my worldview',
-    // wholesome-funny
     'everyone in chat is doing great sweetie', 'proud of all of you', 'chat you\'re all HIM', 'group hug chat', '🫂 chat', 'chat hug',
     'love you chat (platonically)', 'thank you for attending my lecture on aura', 'thank you chat very cool', 'sending everyone aura',
     'free aura for everyone', 'aura giveaway', 'everyone gets aura', 'aura for you and you and you', 'nobody leaves without aura',
@@ -46,7 +41,6 @@
   ]);
 
   add('spam', [
-    // walls & chants (original)
     'W W W W W W', 'W W W W W W W W W W', 'WWWWWWWWWWWWW', 'LLLLLLLLLLLL', 'L L L L L L', 'AURA AURA AURA AURA', 'AURAAAAAAA',
     'GO GO GO GO GO', 'SEND IT SEND IT SEND IT', 'LOCK IN LOCK IN LOCK IN', 'PLINKO PLINKO PLINKO', 'MARBLES MARBLES MARBLES',
     'SOAP SOAP SOAP', 'SAND SAND SAND SAND', 'CORNER CORNER CORNER CORNER', 'HIM HIM HIM HIM', 'COOKED COOKED COOKED',
@@ -58,10 +52,8 @@
     '???????', '????????????', '!!!!!!!!!', '!!!!!!!!!!!!!!', '?!?!?!?!?!', '...........', '😂😂😂😂😂😂', '🔥🔥🔥🔥🔥🔥🔥🔥',
     '💀💀💀💀💀💀💀💀', '😭😭😭😭😭😭😭', '🗿🗿🗿🗿🗿', '👀👀👀👀', '🏁🏁🏁🏁🏁🏁', '🏎️💨🏎️💨🏎️💨', '📈📈📈📈📈', '📉📉📉📉📉',
     '🤡🤡🤡🤡', '👑👑👑👑', '💎💎💎💎', '⚡⚡⚡⚡⚡', '🚀🚀🚀🚀🚀', '🍿🍿🍿🍿', '🙏🙏🙏🙏🙏', '😤😤😤😤', '🥶🥶🥶🥶', '🤯🤯🤯🤯',
-    // keyboard smashes
     'asdfghjkl', 'ASDFGHJKL', 'sjdhfksjdhf', 'aksjdhaksjd', 'qwertyuiop', 'jkfdsljkfds', 'dkfjghdkfjg', 'aaaaaaasdfasdf',
     'ksksksksksk', 'skskskskskks', 'zxcvbnm', 'hfjdksla', 'akdjfhakjsdhf', 'GHSDJKFHSDKJ', 'HDJSKSKSJ', 'ajksdhfkajsdhf',
-    // spam bits (original, short)
     'type 1 if you saw that', '1', '1', '1', '11111', 'type W for aura', 'W', 'press F for the car', 'F', 'FFFFFF',
     'spam AURA if he\'s HIM', 'chat spam PLINKO', 'everyone spam 🏁', 'drop a 🔥 for the pass', 'drop a 💀 for the crash',
     'copy this if you love the marbles 🟠🔵🟢', 'paste the marble emojis 🔴🔵🟢🟡🟣', 'marble chain 🔴🔵🟢🟡🟣🟠', '🔴🔵🟢🟡🟣🟠🩷🩵',

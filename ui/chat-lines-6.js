@@ -1,7 +1,5 @@
-// More original chat lines (part 6, mixed). Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('ambient', [
-    // tiny stories from chat
     'my uncle used to race karts and he says this is legit', 'my cousin sim races and he\'s worse than this', 'my teacher sim races (true story)',
     'my neighbour has a rig in his garage', 'I tried sim racing once and spun on the formation lap', 'I spun in the pit lane once',
     'I crashed into the pace car once', 'I got disqualified for driving backwards once', 'my first race I finished last by 3 laps',
@@ -13,7 +11,6 @@
     'I rage quit once and unplugged my router by accident', 'I bit my wheel once (not proud)', 'I threw my headset once',
     'I yelled at a pace car once', 'I apologized to an AI driver once', 'I said sorry to the wall', 'I named my car Gerald',
     'my car is called Big Steve', 'naming my next car after this chat', 'my rig has stickers of the marbles now', 'I printed the aura meter',
-    // hypotheticals
     'what if the marbles raced in iracing', 'what if the plinko ball had a license', 'what if the bouncing logo was a car',
     'what if subway surfers had pit stops', 'what if minecraft parkour had a safety rating', 'what if the soap could drive',
     'what if the pace car went rogue', 'what if the pace car won the race', 'what if chat drove the car', 'what if we all had one pedal each',
@@ -22,7 +19,6 @@
     'imagine a race where everyone watches reels', 'imagine the whole grid with this overlay', 'brainrot spec series', 'brainrot cup',
     'the brainrot 500', 'brainrot grand prix', 'brainrot endurance 24h', '24 hours of brainrot', 'brainrot world championship',
     'brainrot rookie of the year', 'brainrot hall of fame inductee', 'brainrot license: A class', 'pro brainrot license',
-    // observations
     'he does a little nod every lap', 'he leans in the corners', 'he leans like it helps', 'leaning helps (it doesn\'t)', 'body steering',
     'he steers with his whole body', 'he mouths the corner names', 'he counts the laps on his fingers', 'he breathes in the braking zones',
     'he exhales on the straights', 'breathing technique pro', 'he blinks only on the straight', 'eyes of a hawk', 'hawk eyes',
@@ -30,7 +26,6 @@
     'he knows where everyone is', 'radar brain', 'sonar driver', 'bat senses', 'he can feel cars behind him', 'sixth sense',
     'he hums when he\'s focused', 'humming detected', 'he taps the wheel on the straights', 'drum solo on the wheel', 'wheel drummer',
     'his hands are so calm', 'calm hands', 'surgeon hands', 'pianist hands', 'he plays the wheel like an instrument', 'wheel concerto',
-    // the windows again, new angles
     'the soap cutter has never missed a cut', 'perfect cubes of soap', 'soap cubes are my love language', 'that soap was so pretty',
     'the purple soap was the best one', 'the glitter soap is elite', 'kinetic sand castles when', 'build a sand castle in the sim',
     'the minecraft guy jumped 5 blocks', 'impossible jump landed', 'the parkour route is longer than the race', 'parkour marathon',
@@ -46,7 +41,6 @@
     'marble safety rating', 'the marbles are drafting', 'marble train', 'marble photo finish', 'marble race VAR', 'marble stewards',
     'the sand is at 99%', 'sand overflow', 'sand tsunami', 'sand avalanche', 'sand waterfall', 'the drain is coming', 'DRAIN',
     'the logo changed colour and so did my mood', 'logo is pink now', 'logo is green now', 'logo mood ring', 'logo colours = vibes',
-    // pure brainrot fragments
     'aura aura aura', 'more aura', 'need aura', 'aura please', 'aura check passed', 'aura check failed', 'aura certified',
     'sigma moment', 'sigma behaviour', 'sigma grindset', 'grindset', 'the grind', 'grinding laps', 'lap grinder', 'lap farmer',
     'main character moment', 'side character moment', 'NPC moment', 'background character energy', 'extra in the movie',

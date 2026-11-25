@@ -23,7 +23,6 @@
   .msg.sys.yellow { background: var(--t-warn, rgba(255,210,63,.16)); border-left-color: var(--t-warnline, #ffd23f); }
   @keyframes in { from { transform: translateY(8px); opacity: 0; } }
 
-  /* ---- platform look-alike layouts (chosen by the chat theme) ---- */
   html[data-layout] #head { justify-content: center; height: 50px; box-sizing: border-box; padding: 0 20px; font-weight: 600; }
   html[data-layout] .live, html[data-layout] #viewers { display: none; }
   html[data-layout=twitch] #head { text-transform: uppercase; font-size: 13px; letter-spacing: .01em; }
@@ -50,7 +49,6 @@
   html[data-layout=kick] .msg .b[data-k=VIP] { --bd: #ffbd00; --bg2: #0b0e0f; --bs: polygon(0 25%, 25% 55%, 50% 10%, 75% 55%, 100% 25%, 88% 90%, 12% 90%); }
   html[data-layout=kick] .msg .b[data-k=MOD] { --bd: #00c83c; }
   .msg .av { display: none; }
-  /* YouTube: round avatars, grey names without a colon, race updates as Super Chat cards */
   html[data-layout=youtube] #head { justify-content: flex-start; height: 48px; padding: 0 24px; font-size: 16px; font-weight: 400; }
   html[data-layout=youtube] #title::after { content: ' \25BE'; font-size: 13px; opacity: .8; }
   html[data-layout=youtube] #list { padding: 8px 0; }
@@ -96,14 +94,10 @@
   <div id="head"><span class="live">LIVE</span><span id="title">Chat</span><span id="viewers"></span></div>
   <div id="list"></div>
 <script>
-// A fake live chat full of (original) brainrot. ~5,000 hand-written lines, a sentence generator
-// (millions of combinations), live race data in messages, viewer personalities and replies.
-// Every list is shuffled like a deck, so a line only comes back after the rest have been used.
 const L = window.CHAT_LINES, G = window.CHAT_GEN;
 L.spam = L.spam || [];
-let nowPlaying = null; // the song that's playing (set by onMusic below)
+let nowPlaying = null;
 
-// Audience size sets the chat speed, the mix of messages and how many different people talk.
 let size = Number(new URLSearchParams(location.search).get('viewers')) || 1000;
 const SIZES = {
   10:    { gap: [3500, 11000], mix: [0.55, 0.85, 0.98], pool: 8,   newbie: 0.02, burst: 0.2 },
@@ -124,7 +118,6 @@ function draw(key, arr) {
   return bags[key].pop();
 }
 
-// Never show the exact same text twice within the last 1,500 messages (~30 minutes of chat).
 const recent = [], recentSet = new Set();
 function fresh(text) { return !recentSet.has(text.toLowerCase()); }
 function remember(text) {
@@ -133,20 +126,17 @@ function remember(text) {
   if (recent.length > 1500) recentSet.delete(recent.shift());
 }
 
-// ---- viewers ---------------------------------------------------------------------------------
 const A = ['turbo', 'apex', 'sigma', 'pit', 'drift', 'slipstream', 'gravel', 'tire', 'rev', 'oval', 'lapped', 'bump',
   'send', 'draft', 'fuel', 'brake', 'kerb', 'cold', 'spicy', 'feral', 'mid', 'goated', 'certified', 'tiny', 'mega',
   'sleepy', 'chaotic', 'polite', 'unhinged', 'cozy', 'crispy', 'soggy', 'shiny', 'lowkey', 'highkey', 'quiet', 'loud'];
 const B = ['goblin', 'gremlin', 'enjoyer', 'merchant', 'bandit', 'lord', 'npc', 'rat', 'andy', 'fan', 'connoisseur',
   'demon', 'king', 'gamer', 'wizard', 'menace', 'enthusiast', 'bestie', 'warrior', 'intern', 'raccoon', 'potato', 'noodle',
   'pigeon', 'frog', 'cabbage', 'toaster', 'muffin', 'walrus', 'otter', 'penguin', 'llama', 'spaghetti', 'nugget'];
-// Theme: colours come from themes.js; usernames use the theme's name palette.
 let namePalette = ['#ff6b6b', '#ffa94d', '#ffd43b', '#69db7c', '#38d9a9', '#4dabf7', '#9775fa', '#f783ac', '#63e6be', '#ff8787', '#74c0fc', '#e599f7'];
 window.setChatTheme = (id) => {
   const t = window.applyBrTheme && applyBrTheme('chat', id);
   if (!t) return;
   if (t.names) namePalette = t.names;
-  // Platform look-alike themes also change the layout (header, spacing, badges).
   if (t.layout) document.documentElement.dataset.layout = t.layout; else delete document.documentElement.dataset.layout;
   document.getElementById('title').textContent = t.title || 'Chat';
   for (const n of document.querySelectorAll('.msg .u[data-ci]')) n.style.color = namePalette[n.dataset.ci % namePalette.length];
@@ -159,16 +149,15 @@ function makeUser() {
   return { name: `${pick(A)}_${pick(B)}${chance(0.55) ? rnd(9999) : ''}`, ci: rnd(1000), badge: pick(BADGES), style: pick(STYLES), talk: 0.3 + Math.random() };
 }
 const users = Array.from({ length: 90 }, makeUser);
-const regulars = users.slice(0, 18); // they talk a lot
+const regulars = users.slice(0, 18);
 const recentUsers = [];
 function speaker() {
   const t = tier();
-  if (chance(t.newbie)) { const u = makeUser(); users.push(u); if (users.length > 600) users.splice(18, 1); return u; } // new viewer joins
-  if (size <= 10) return pick(users.slice(0, t.pool)); // tiny stream: the same handful of people
+  if (chance(t.newbie)) { const u = makeUser(); users.push(u); if (users.length > 600) users.splice(18, 1); return u; }
+  if (size <= 10) return pick(users.slice(0, t.pool));
   return chance(size >= 10000 ? 0.15 : 0.45) ? pick(regulars) : pick(users.slice(0, Math.max(t.pool, 18)));
 }
 
-// Personality: how a viewer types.
 function styled(text, u) {
   if (!chance(0.65)) return text;
   switch (u.style) {
@@ -186,7 +175,6 @@ function styled(text, u) {
   }
 }
 
-// ---- line generator ----------------------------------------------------------------------------
 function sentence() {
   if (chance(0.72)) return `${pick(G.openers)}${pick(G.subjects)} ${pick(G.predicates)}${pick(G.tails)}`.trim();
   const s = pick(G.subjects); let s2 = pick(G.subjects); if (s2 === s) s2 = pick(G.subjects);
@@ -196,7 +184,6 @@ function emoteSpam() {
   const e = pick(G.emotes), n = 1 + rnd(5);
   return chance(0.5) ? Array(n).fill(e).join(' ') : Array(n).fill(e).join('');
 }
-// Spam: hand-written spam lines, keyboard smashes, chants and emote walls.
 const SHOUTS = ['W', 'L', 'AURA', 'GO', 'HIM', 'PLINKO', 'SEND IT', 'NO WAY', 'BRUH', 'SHEESH', 'COOKED', 'CLIP IT', 'LOCK IN', 'HONK', 'BONK', 'GG'];
 function smash() {
   const keys = 'asdfghjklqwertyuiopzxcvbnm', n = 6 + rnd(12);
@@ -216,7 +203,7 @@ function spamLine() {
   return emoteSpam();
 }
 function ambientLine() {
-  if (nowPlaying && chance(0.035)) return musicLine('songVibe');   // now and then someone mentions the music
+  if (nowPlaying && chance(0.035)) return musicLine('songVibe');
   const [hand, gen, reply] = tier().mix, r = Math.random();
   if (r < hand) return draw('ambient', L.ambient);
   if (r < gen) return sentence();
@@ -224,7 +211,6 @@ function ambientLine() {
   return spamLine();
 }
 
-// ---- rendering -------------------------------------------------------------------------------
 function add(text, user, sys) {
   const el = document.createElement('div');
   if (sys) { el.className = `msg sys ${sys}`; el.textContent = text; }
@@ -249,13 +235,11 @@ function add(text, user, sys) {
   while (list.children.length > 70) list.firstChild.remove();
 }
 
-// Pick something not shown recently (tries a few times).
 function freshLine(make) {
   for (let i = 0; i < 12; i++) { const t = make(); if (typeof t !== 'string' || fresh(t)) return t; }
   return make();
 }
 
-// ---- ambient chatter -------------------------------------------------------------------------
 let hypeUntil = 0;
 let viewers = Math.round(size * (0.85 + Math.random() * 0.35));
 function showViewers() { document.getElementById('viewers').textContent = `${viewers.toLocaleString('en')} watching`; }
@@ -270,7 +254,6 @@ let loopTimer = null;
   loopTimer = setTimeout(loop, (lo + Math.random() * (hi - lo)) * k);
 })();
 
-// ---- race events -----------------------------------------------------------------------------
 function fillTemplate(tpl, e) {
   const name = recentUsers.length ? pick(recentUsers).name : pick(users).name;
   const v = {
@@ -315,7 +298,6 @@ const SYS = {
   pitStop: (e) => [`Pit stop – ${Number(e.secs || 0).toFixed(1)}s`, e.secs < 20 ? 'good' : e.secs > 40 ? '' : 'yellow'],
 };
 
-// Pit stop counter: a few viewers count out loud while the car sits in the box.
 let pitCount = null;
 function startPitCount() {
   stopPitCount();
@@ -345,14 +327,13 @@ window.onRaceEvent = (e) => {
     const spread = size <= 10 ? 9000 : size <= 100 ? 5000 : 3200;
     for (let i = 0; i < n; i++) setTimeout(() => add(size >= 10000 && chance(0.4) ? spamLine() : eventLine(type, e)), rnd(spread));
   }
-  hypeUntil = Math.max(hypeUntil, Date.now() + (e.type === 'finalMinutes' ? 300000 : 15000)); // final minutes: 5 minutes of fast chat
+  hypeUntil = Math.max(hypeUntil, Date.now() + (e.type === 'finalMinutes' ? 300000 : 15000));
   const mood = { overtake: 0.12, bestLap: 0.1, incident: 0.08, caution: 0.06, checkered: 0.2, raceStart: 0.15, lostPosition: -0.06,
     whiteFlag: 0.15, alongside: 0.05, cleanStreak: 0.06, milestone: 0.04, offTrack: 0.04, blueFlag: -0.03, blackFlag: 0.1,
     meatball: 0.05, lowFuel: 0.03, limiter: 0.03, stalled: 0.06, finalMinutes: 0.25, pitStop: 0.02 }[e.type] || 0;
   viewers = Math.max(Math.ceil(size * 0.4), Math.round(viewers * (1 + mood))); showViewers();
 };
 
-// ---- music: reactions to what's playing (Spotify or any player) ---------------------------------
 function musicLine(kind) {
   const T = G.musicTemplates || [];
   if (nowPlaying && T.length && chance(kind === 'songChange' ? 0.35 : 0.2)) {
@@ -379,7 +360,6 @@ window.onMusic = (e) => {
   if (e.type === 'resume') burst(2 + rnd(2), () => musicLine('musicResume'));
 };
 
-// OBS browser source: events come from the app's local server instead.
 if (new URLSearchParams(location.search).get('sse')) {
   const es = new EventSource('/events');
   es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.kind === 'race') window.onRaceEvent(d.event); if (d.kind === 'music') window.onMusic(d.event); if (d.kind === 'theme' && d.font && window.applyBrFont) applyBrFont(d.font); if (d.kind === 'theme' && d.chat) setChatTheme(d.chat); };

@@ -1,5 +1,3 @@
-// Themes (all original colour schemes). Shared by the hub, overlay frames, dialogs, chat and aura.
-// applyBrTheme(kind, id) sets CSS variables named --t-<name> on the page.
 (function () {
   const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
   const MONO = '"Cascadia Mono", Consolas, "Courier New", monospace';
@@ -22,7 +20,6 @@
     },
 
     chat: {
-      // Platform look-alikes: same colours, fonts, spacing and header as the real chats (badges are simple shapes, no logos).
       twitchDark: { label: 'Twitch Dark', layout: 'twitch', title: 'Stream chat', vars: { bg: '#18181b', head: '#18181b', text: '#efeff1', border: '#2f2f35', live: '#eb0400', sys: 'rgba(145,71,255,.14)', sysline: '#9147ff', good: 'rgba(0,219,132,.12)', goodline: '#00db84', warn: 'rgba(255,165,0,.12)', warnline: '#ffa500', at: '#efeff1', sub: '#9147ff', font: PLAT, size: '13px' },
         names: ['#ff4040', '#7a7aff', '#22b022', '#e05555', '#ff7f50', '#9acd32', '#ff4500', '#3cb371', '#daa520', '#d2691e', '#5f9ea0', '#1e90ff', '#ff69b4', '#a35dff', '#00ff7f'] },
       twitchLight: { label: 'Twitch Light', layout: 'twitch', title: 'Stream chat', vars: { bg: '#ffffff', head: '#ffffff', text: '#0e0e10', border: '#e6e6ea', live: '#eb0400', sys: 'rgba(145,71,255,.09)', sysline: '#9147ff', good: 'rgba(0,160,95,.09)', goodline: '#00a05f', warn: 'rgba(230,140,0,.10)', warnline: '#e68c00', at: '#0e0e10', sub: '#9147ff', font: PLAT, size: '13px' },
@@ -76,10 +73,8 @@
 
   window.BR_THEMES = T;
 
-  // Overall look: 'paint' (meme, default) or 'serious'. Remembered locally so pages open in the right look without a flash.
   const setStyle = (style) => { document.documentElement.dataset.style = style === 'serious' ? 'serious' : 'paint'; };
   try { setStyle(localStorage.getItem('brStyle') || 'paint'); } catch { setStyle('paint'); }
-  // Font for the Meme look (a CSS font stack); remembered locally like the style.
   try { const f = localStorage.getItem('brFont'); if (f) document.documentElement.style.setProperty('--paint', f); } catch {}
   window.applyBrFont = function (stack) {
     if (stack) document.documentElement.style.setProperty('--paint', stack);

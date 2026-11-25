@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <title>now playing</title>
 <style>
-  /* Now Playing: three layouts (card, compact, vinyl) in both looks (Serious below, Meme further down). */
   :root { --bg: var(--t-panel, #1b1b24); --txt: var(--t-text, #eee); --mut: var(--t-muted, #9a9ab0); --acc: var(--t-accent, #e5362b); --line: var(--t-border, #2e2e3d);
     --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--txt); font: 14px var(--font); user-select: none; }
@@ -38,13 +37,11 @@
   body.none.blank #idle { display: none; }
   body.none.blank { background: transparent; }
 
-  /* options */
   body.no-art #artWrap, body.no-progress #prog, body.no-controls #ctl, body.no-viz #viz { display: none; }
   body.spin #art, body.spin #ph { border-radius: 50%; animation: spin 6s linear infinite; animation-play-state: paused; }
   body.spin.playing #art, body.spin.playing #ph { animation-play-state: running; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  /* compact: one slim strip */
   body.layout-compact #np { padding: 6px 10px; gap: 10px; }
   body.layout-compact #artWrap { width: 40px; height: 40px; }
   body.layout-compact #art, body.layout-compact #ph { border-radius: 6px; font-size: 16px; }
@@ -55,7 +52,6 @@
   body.layout-compact #prog { margin-top: 2px; font-size: 0; }
   body.layout-compact #bar { height: 3px; }
 
-  /* vinyl: a big spinning record with the cover as its label */
   body.layout-vinyl #np { flex-direction: column; justify-content: center; text-align: center; gap: 10px; }
   body.layout-vinyl #artWrap { width: min(62vw, 48vh); height: min(62vw, 48vh); border-radius: 50%;
     background: repeating-radial-gradient(circle, #111 0 2px, #1d1d1d 2px 4px); box-shadow: 0 0 0 3px #000, 0 6px 18px rgba(0,0,0,.5);
@@ -69,7 +65,6 @@
   body.layout-vinyl #label { justify-content: center; white-space: nowrap; }
   body.layout-vinyl #np { gap: 6px; }
 
-  /* ===== Meme look: drawn in a paint program ===== */
   html[data-style=paint] { --font: var(--paint, "Comic Sans MS", "Comic Neue", "Chalkboard SE", cursive); }
   html[data-style=paint] body { background: #fff; color: #000; }
   html[data-style=paint] #np { border: 3px solid #000; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; margin: 3px; height: calc(100% - 6px); }
@@ -112,7 +107,6 @@
   for (let i = 0; i < 14; i++) $('viz').appendChild(document.createElement('i'));
   let m = { none: true }, shownArt = null, lastAt = 0;
 
-  // ---- options (from the window settings) ----
   let opts = { layout: 'card', art: true, progress: true, controls: true, visualizer: true, spin: false, idle: 'message' };
   window.setOptions = (o) => {
     opts = { ...opts, ...(o || {}) };
@@ -125,7 +119,6 @@
   };
   try { setOptions(JSON.parse(q.get('opts') || '{}')); } catch {}
 
-  // ---- cover art: the real one, or a generated one from the title ----
   function placeholder(title) {
     let h = 0; for (const ch of String(title || '?')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const a = h % 360, b = (a + 60 + (h >> 8) % 120) % 360;
@@ -138,7 +131,6 @@
     if (shownArt) { img.style.display = ''; img.src = shownArt; img.onerror = () => { img.style.display = 'none'; }; } else { img.removeAttribute('src'); img.style.display = 'none'; }
   };
 
-  // ---- track info ----
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   function fitTitle() {
     const box = $('titleBox'), t = $('title');
@@ -173,7 +165,6 @@
   }
   setInterval(tick, 1000);
 
-  // ---- fake visualizer (Spotify's audio isn't readable, so it dances to an imaginary beat) ----
   let beat = 0;
   setInterval(() => {
     const bars = $('viz').children, on = !m.none && m.playing && opts.visualizer;
@@ -184,14 +175,12 @@
     }
   }, 120);
 
-  // ---- controls (clickable in edit mode) ----
   $('ctl').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-c]');
     if (b && window.music) window.music.command(b.dataset.c);
   });
   window.onMedia(m);
 
-  // ---- OBS browser source: updates come from the app's local server ----
   if (obs) {
     try { if (q.get('style')) applyBrStyle(q.get('style')); if (q.get('font')) applyBrFont(q.get('font')); if (q.get('app')) applyBrTheme('app', q.get('app')); } catch {}
     const es = new EventSource('/events');

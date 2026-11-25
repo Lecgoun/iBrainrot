@@ -5,8 +5,6 @@
 <title>iBrainrot</title>
 <script src="themes.js"></script>
 <style>
-  /* iBrainrot Hub – "Serious" look: a plain, modern settings window. Colours come from the app theme (--t-*).
-     The "Meme" look (paint.css) restyles the same elements. */
   :root { color-scheme: dark;
     --ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
@@ -20,7 +18,6 @@
   a { color: var(--acc2); }
   .mono, .val, code, td code { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-  /* ---- sidebar ---- */
   #nav { width: 220px; flex: none; background: var(--p1); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding-bottom: 6px; counter-reset: tab; }
   #flag { display: none; }
   #brand { order: 1; display: flex; align-items: center; gap: 11px; padding: 18px 16px 14px; }
@@ -39,7 +36,6 @@
   #nav .grow { flex: 1; }
   #nav .ver { padding: 10px 20px; font-size: 12px; color: var(--mut); }
 
-  /* ---- top bar ---- */
   main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   #top { display: flex; align-items: center; gap: 8px; padding: 10px 20px; background: var(--p1); border-bottom: 1px solid var(--line); flex-wrap: wrap; min-height: 56px; }
   .cell { display: flex; flex-direction: column; justify-content: center; padding: 4px 12px; border-radius: 8px; background: var(--p2); min-height: 38px; }
@@ -51,7 +47,6 @@
   #top .spacer { flex: 1; }
   #top .acts { display: flex; align-items: center; gap: 6px; }
 
-  /* ---- page ---- */
   #page { flex: 1; overflow-y: auto; padding: 26px 32px 44px; counter-reset: sec; }
   h1 { margin: 0 0 4px; font: 600 24px var(--ui); }
   p.lead { color: var(--mut); margin: 0 0 20px; max-width: 760px; }
@@ -67,12 +62,10 @@
   select, input[type=text] { background: var(--p2); color: var(--txt); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: 13px var(--ui); max-width: 340px; }
   select:focus { outline: 2px solid color-mix(in srgb, var(--acc) 60%, transparent); }
 
-  /* slider */
   .rng { display: flex; align-items: center; gap: 12px; }
   input[type=range] { width: 210px; accent-color: var(--acc); }
   .val { min-width: 52px; text-align: right; color: var(--txt); font-size: 13px; }
 
-  /* on/off switch */
   .seg { position: relative; display: inline-block; flex: none; width: 42px; height: 24px; border-radius: 12px; background: var(--p2); border: 1px solid var(--line); cursor: pointer; transition: background .15s; }
   .seg input { display: none; }
   .seg b { display: none; }
@@ -80,7 +73,6 @@
   .seg:has(input:checked) { background: var(--acc); border-color: var(--acc); }
   .seg:has(input:checked)::after { transform: translateX(18px); background: #fff; }
 
-  /* buttons */
   button.b { cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--p2); color: var(--txt); padding: 7px 14px; font: 500 13px var(--ui); transition: background .12s, border-color .12s; }
   button.b:hover { border-color: color-mix(in srgb, var(--acc) 60%, var(--line)); }
   button.b:disabled { opacity: .4; cursor: default; }
@@ -93,7 +85,6 @@
   .tag { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--p2); color: var(--mut); }
   .tag.ok { color: #0b3; background: color-mix(in srgb, #2ecc71 18%, transparent); } .tag.off { color: var(--mut); }
 
-  /* presets */
   .preset { position: relative; cursor: pointer; text-align: left; border: 1px solid var(--line); border-radius: var(--r); background: var(--p1);
     padding: 12px 14px; color: var(--txt); font: inherit; min-height: 72px; transition: border-color .12s; }
   .preset:hover { border-color: color-mix(in srgb, var(--acc) 55%, var(--line)); }
@@ -102,14 +93,12 @@
   .preset b { display: block; font: 600 14.5px var(--ui); padding-right: 34px; }
   .preset small { display: block; margin-top: 3px; color: var(--mut); font-size: 12.5px; }
 
-  /* window cards */
   .win h3 { margin: 0; font: 600 15px var(--ui); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .win .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
   .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px; padding: 8px 0; }
   .checks label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
   .checks input { accent-color: var(--acc); }
 
-  /* themes */
   .theme { cursor: pointer; border: 1px solid var(--line); border-radius: var(--r); padding: 0; overflow: hidden; background: none; font: inherit; text-align: left; }
   .theme:hover { border-color: var(--mut); }
   .theme.on { outline: 2px solid var(--acc); outline-offset: 1px; }
@@ -147,7 +136,6 @@
   <div id="page"></div>
 </main>
 <script>
-// iBrainrot Hub: the main settings window. Everything here talks to the app through window.hub.
 let S = null, tab = 'home', busy = false, pending = false;
 const $page = document.getElementById('page'), $top = document.getElementById('top');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -155,7 +143,6 @@ const J = (v) => esc(JSON.stringify(v));
 const pretty = (a) => (a ? a.replace(/Control/g, 'Ctrl').replace(/\+/g, ' + ') : '');
 const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 
-// ---- control helpers ---------------------------------------------------------------------------
 const tog = (label, attrs, on, hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><label class="seg"><input type="checkbox" ${attrs} ${on ? 'checked' : ''}><b class="off">OFF</b><b class="on">ON</b></label></div>`;
 const sel = (label, attrs, value, opts, hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><select ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
 const rng = (label, attrs, value, min, max, step, unit = '%', hint = '') => `<div class="row"><span>${label}${hint ? `<small>${hint}</small>` : ''}</span><span class="rng"><input type="range" ${attrs} min="${min}" max="${max}" step="${step}" value="${value}"><span class="val" data-unit="${unit}">${value}${unit}</span></span></div>`;
@@ -163,7 +150,6 @@ const btn = (text, action, arg, cls = '') => `<button class="b ${cls}" data-do="
 const G = (path) => `data-set="${path}"`;
 const W = (id, key, type = '') => `data-win="${esc(id)}" data-key="${key}" ${type ? `data-type="${type}"` : ''}`;
 
-// ---- status -----------------------------------------------------------------------------------
 function statusText() {
   const c = S.cfg, r = S.runtime;
   if (r.panic) return ['Panic mode – everything hidden and muted', ''];
@@ -189,7 +175,6 @@ function renderTop() {
     ${btn(r.panic ? 'End panic' : 'Panic', 'panic', undefined, r.panic ? 'on' : 'danger')}</div>`;
 }
 
-// ---- pages ------------------------------------------------------------------------------------
 const P = {};
 
 P.home = () => {
@@ -304,10 +289,11 @@ P.story = () => {
   const from = mr.none ? (S.runtime.platform === 'win32' ? 'Start music in Spotify (or any player)' : 'Start music in the Spotify app') : mr.fake ? 'iBrainrot test songs' : esc(String(mr.app || '').replace(/\.exe$/i, '').replace(/^.*[!\\]/, '') || 'media player');
   return `<h1>Story, Music &amp; Radio</h1><p class="lead">A story read aloud with big captions, your own music (Spotify) in a Now Playing window with the chat reacting, and a built-in radio.</p>
   <h2>Your music (Spotify)</h2><div class="card">
-    <div class="row"><span>${now}<small>${from}</small></span><span class="btns">${btn('Previous', 'mediaCmd', 'prev')}${btn(mr.playing ? 'Pause' : 'Play', 'mediaCmd', 'toggle')}${btn('Next', 'mediaCmd', 'next')}</span></div>
+    <div class="row"><span>${now}<small>${from}</small></span><span class="btns">${btn('Rewind 10 s', 'mediaCmd', 'rewind')}${btn('Previous', 'mediaCmd', 'prev')}${btn(mr.playing ? 'Pause' : 'Play', 'mediaCmd', 'toggle')}${btn('Next', 'mediaCmd', 'next')}</span></div>
     ${tog('Read what\'s playing', G('media.enabled'), md.enabled !== false, 'Only while you have a Now Playing or chat window. Spotify keeps playing the music itself.')}
     ${sel('Listen to', G('media.source'), md.source || 'auto', [['auto', 'Spotify first, otherwise any player'], ['spotify', 'Only Spotify']])}
     ${tog('Chat reacts to your music', G('media.chat'), md.chat !== false, 'New songs, skips, pauses, song requests and vibes')}
+    <div class="row"><span>Shortcuts and wheel buttons<small>Ctrl+Alt+K play / pause · Ctrl+Alt+L next · Ctrl+Alt+J previous · Ctrl+Alt+R rewind 10 s – change them or put them on wheel buttons</small></span><button class="b" data-goto="controls">Open Controls</button></div>
     <div class="row"><span>Add the window<small>Layout, cover, progress bar and more – set them per window on the Windows page</small></span>${btn('Add Now playing', 'addWindow', { type: 'music' })}</div>
     <div class="row"><span>No music app here?<small>Three minutes of made-up test songs so you can see the window and the chat react</small></span>${btn(mr.fake ? 'Stop test songs' : 'Try with test songs', 'testMusic')}</div></div>
   <h2>Story reader</h2><div class="card">${tog('Story reader', G('story.enabled'), st.enabled)}${tog('Voice', `${G('story.muted')} data-invert="1"`, !st.muted, 'Off = captions only')}
@@ -437,8 +423,6 @@ P.advanced = () => `<h1>Advanced</h1><p class="lead">Files, logs and restarting.
     <div class="row"><span>Close everything</span>${btn('Quit iBrainrot', 'quit', undefined, 'danger')}</div></div>
   <p class="note">Version ${esc(S.runtime.version)} · ${esc(S.runtime.platform)} · local server port ${esc(S.runtime.serverPort)}</p>`;
 
-// ---- rendering & events -----------------------------------------------------------------------
-// ---- settings search: shows the matching settings themselves (they work right there), grouped by page.
 const $q = document.getElementById('q');
 let query = '';
 function searchPage() {

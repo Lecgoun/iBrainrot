@@ -6,7 +6,7 @@
 <style>
   html, body { margin: 0; height: 100%; background: var(--t-bg, #15151d); color: var(--t-text, #eee); font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; }
   body { padding: 0 22px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
-  body::before { content: ''; height: 0; margin: 0 -22px; } /* the Meme look draws a palette strip here */
+  body::before { content: ''; height: 0; margin: 0 -22px; }
   h1 { margin: 16px 0 0; font-size: 18px; font-weight: 600; }
   .wait { padding: 14px; border: 1px dashed var(--t-accent, #e5362b); border-radius: 10px; text-align: center; font-weight: 500;
     background: color-mix(in srgb, var(--t-accent, #e5362b) 10%, transparent); animation: pulse 1.6s ease-in-out infinite; }
@@ -49,7 +49,6 @@
   }
   refresh();
 
-  // KeyboardEvent -> Electron accelerator, e.g. "Control+Alt+N"
   const CODE = {
     Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Tab: 'Tab', Backspace: 'Backspace', Delete: 'Delete',
     Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown',
@@ -68,7 +67,7 @@
   }
   addEventListener('keydown', async (e) => {
     e.preventDefault();
-    if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return; // wait for the real key
+    if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return;
     if (e.code === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey) { bindApi.close(); return; }
     const k = keyName(e.code);
     if (!k) { say({ ok: false, message: `That key (${e.code}) can't be used – try another.` }); return; }
@@ -83,7 +82,6 @@
     say(r); refresh();
   });
 
-  // Wheel / button box: the first button that goes down becomes the binding.
   const prev = new Map();
   let busy = false;
   setInterval(async () => {

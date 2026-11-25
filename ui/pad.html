@@ -3,9 +3,6 @@
 <head><meta charset="utf-8"><title>controllers</title></head>
 <body>
 <script>
-  // Hidden helper page: watches wheel / button-box buttons that are bound to actions and reports presses.
-  // It only exists while at least one action has a button. Reading a controller does not take the
-  // button away from iRacing – pick a button that does nothing in the sim.
   let padBindings = {};
   const wasDown = {};
   window.setPadBindings = (b) => { padBindings = b || {}; };

@@ -1,7 +1,5 @@
-// More original chat lines (ambient, part 2). Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('ambient', [
-    // the stream & the streamer
     'how long has he been streaming', 'stream uptime is crazy', 'he\'s been live for hours', 'iron man stream', 'endurance stream',
     'he never sleeps', 'does he even blink', 'blink check', 'he blinked once in an hour', 'he hasn\'t moved his eyes in 20 minutes',
     'he looks so focused', 'focus face activated', 'the concentration face', 'tongue out concentration', 'he\'s in the matrix',
@@ -18,7 +16,6 @@
     'is he talking? I can\'t hear', 'no mic?', 'is the mic on', 'mic check', 'he\'s silent and it\'s scary', 'silent killer',
     'silent but deadly racing', 'he speaks through his driving', 'his lines speak for themselves', 'actions > words',
     'the wheel is his microphone', 'pedals doing the talking', 'he communicates in throttle', 'throttle language',
-    // the overlay windows
     'the screen is so busy and I love it', 'there are so many things happening', 'my eyes don\'t know where to look',
     'I\'m watching the soap instead of the race', 'I\'m watching the plinko instead of the race', 'who is watching the actual race',
     'nobody is watching the race we\'re all watching the marbles', 'the race is the side content now', 'race is in the background',
@@ -50,7 +47,6 @@
     'the crash compilation is making me nervous for him', 'why is there a crash compilation next to a race', 'foreshadowing',
     'the crash video is a warning', 'ominous crash compilation', 'that crash video is a prophecy', 'learning what not to do',
     'the mega ramp jumps are insane', 'mega ramp energy', 'he should try a mega ramp in the race', 'mega ramp the pace car',
-    // the reels
     'the reels are so random', 'the reel transitions are crazy', 'reel whiplash', 'from a cat to a cooking video in 2 seconds',
     'that cooking reel looked good', 'now I\'m hungry', 'the reels made me hungry', 'the reels are selling me stuff',
     'reel ad? in this economy', 'the algorithm thinks he likes cats', 'the algorithm is accurate', 'the algorithm knows too much',
@@ -58,7 +54,6 @@
     'the feed is cooking today', 'the feed is mid today', 'skip that reel', 'next reel pls', 'go back to that reel', 'that reel was gold',
     'the reels never stop', 'infinite reels', 'reel marathon', 'reel speedrun', 'reels at 10 second intervals is wild',
     'reels every 5 seconds is too fast for my brain', 'the scroll speed is perfect', 'the auto scroll is so smooth', 'auto scroll W',
-    // racing talk
     'how much downforce is that', 'what\'s the setup', 'share the setup', 'setup reveal when', 'fixed or open setup?',
     'what tyres is he on', 'tyres look cooked', 'tyres are fine', 'tyre deg is real', 'deg is a myth', 'tyres are a social construct',
     'fuel is a social construct', 'fuel saving mode on', 'fuel number check', 'enough fuel?', 'he\'s going to run out of fuel',
@@ -82,7 +77,6 @@
     'the straight is so long', 'long straight means draft wars', 'draft wars', 'slipstream battles', 'tow is everything',
     'he got a massive tow', 'tow truck (the good kind)', 'drafting train', 'conga line', 'the train is forming', 'choo choo',
     'the train has 12 cars', 'all aboard the draft train', 'last car in the train', 'leading the train', 'train conductor',
-    // viewer life
     'just got home from work', 'just got home from school', 'eating dinner rn', 'eating breakfast rn', 'it\'s 6am here',
     'it\'s midnight here', 'it\'s 2pm here and I\'m in bed', 'weekend vibes', 'monday vibes', 'friday night brainrot',
     'sunday scaries cured by this stream', 'hump day stream', 'my alarm is in 4 hours', 'I have work in 3 hours', 'who needs sleep',
@@ -101,7 +95,6 @@
     'cooking dinner with this on', 'my food is burning', 'I burned my toast watching this', 'forgot my tea', 'my coffee went cold',
     'ordering pizza', 'pizza arrived', 'eating chips', 'chip crunch ASMR', 'popcorn time', '🍿 ready', 'snack check', 'what\'s everyone eating',
     'eating cereal at 11pm', 'midnight snack', 'instant noodles gang', 'energy drink #3', 'too much caffeine', 'decaf watcher',
-    // chat about chat
     'chat moves too fast', 'I can\'t keep up with chat', 'chat is a blur', 'reading chat is a sport', 'chat speedreaders',
     'chat is unhinged and I\'m here for it', 'chat has no chill', 'chat has too much chill', 'chill chat', 'wholesome chat today',
     'chat is so nice today', 'love this chat', 'best chat on the internet', 'chat family', 'chat is my family now',
@@ -117,7 +110,6 @@
     'mine is the aura meter', 'mine is the chat (meta)', 'chat watching chat', 'chatception', 'we are the content',
     'the chat is the overlay', 'are we real?', 'am I real?', 'is the chat fake?', 'I\'m definitely real', 'beep boop (I\'m real)',
     'totally a human typing', 'human chatter here', 'as a human I enjoy racing', 'I am a normal viewer', 'nothing to see here',
-    // reactions & slang
     'ok that\'s funny', 'that\'s actually funny', 'I laughed out loud', 'I snorted', 'cried laughing', 'wheezing', 'I\'m wheezing',
     'can\'t breathe', 'dying', 'I\'m dead', 'deceased', 'rest in peace me', 'revived', 'back from the dead', 'resurrected',
     'speechless', 'no words', 'I have no words', 'words fail me', 'lost for words', 'mouth open', 'jaw on the floor',

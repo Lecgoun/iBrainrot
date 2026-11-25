@@ -1,5 +1,3 @@
-// More original reactions: clean laps, pit exits, cars alongside, last laps, streaks, milestones, the newer race
-// events and the music reactions. Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('cleanLap', [
     'clean lap', 'another clean lap', 'tidy', 'tidy lap', 'neat', 'neat lap', 'smooth lap', 'smooth', 'nice and smooth', 'clean and simple',

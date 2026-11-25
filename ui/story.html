@@ -23,8 +23,6 @@
   <div id="card"><div id="sub"></div><div id="title"></div></div>
   <div id="cap"></div>
 <script>
-// Reads stories aloud (the computer's own text-to-speech) with big word-by-word captions.
-// When muted it keeps going silently with captions only, at reading pace.
 const card = document.getElementById('card'), cap = document.getElementById('cap');
 let stories = [], recent = [], active = false, muted = false, rate = 1.1, vol = 1;
 let words = [], sentences = [], wi = 0, gen = 0, timer = null, voice = null;
@@ -54,7 +52,6 @@ function tokenize(text) {
   words = []; sentences = [];
   const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
   for (let p of parts) {
-    // split very long sentences at commas so the speech engine never chokes on them
     const pieces = p.length > 220 ? p.split(/(?<=,)/) : [p];
     for (const piece of pieces) {
       const ws = piece.trim().split(/\s+/).filter(Boolean);
@@ -70,7 +67,6 @@ function finish(g) {
   timer = setTimeout(() => { if (g === gen) next(); }, 2500);
 }
 
-// Silent mode: advance captions on a timer.
 function runSilent(g) {
   const tick = () => {
     if (g !== gen) return;
@@ -81,7 +77,6 @@ function runSilent(g) {
   tick();
 }
 
-// Spoken mode: speak sentence by sentence; word-boundary events drive the captions.
 function speakFrom(g, i) {
   if (g !== gen) return;
   if (i >= words.length) { cap.innerHTML = ''; finish(g); return; }
@@ -102,7 +97,6 @@ function speakFrom(g, i) {
     wi = i + k; show(wi);
   };
   u.onstart = () => {
-    // Some voices don't report word boundaries – estimate instead.
     let k = 0;
     const est = () => { if (g !== gen || gotBoundary || k >= slice.length) return; wi = i + k; show(wi); k++; fallback = setTimeout(est, 1000 / (2.7 * rate)); };
     fallback = setTimeout(() => { if (!gotBoundary) est(); }, 400);
@@ -126,7 +120,6 @@ function next() {
   card.classList.add('show'); cap.innerHTML = '';
   tokenize(`${st.title}. ${st.body}`);
   wi = 0;
-  // Read the title with the card visible, then hide the card for the body.
   const hideCardAt = st.title.trim().split(/\s+/).length;
   const watch = setInterval(() => { if (g !== gen) return clearInterval(watch); if (wi >= hideCardAt) { card.classList.remove('show'); clearInterval(watch); } }, 200);
   run(g);
@@ -141,7 +134,7 @@ window.storyCtl = {
     muted = !!o.muted; active = !!o.active;
     if (!active) { stopAll(); cap.innerHTML = ''; card.classList.remove('show'); words = []; return; }
     if (!wasActive || !words.length) { next(); return; }
-    if (wasMuted !== muted) { stopAll(); run(gen); } // continue the same story in the other mode
+    if (wasMuted !== muted) { stopAll(); run(gen); }
   },
   next() { next(); },
 };

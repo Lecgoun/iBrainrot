@@ -160,7 +160,7 @@ iBrainrot reads what's playing on your PC, Spotify first or any other player, an
 
   It follows the Meme / Serious look and the Meme font, and works as an OBS browser source.
 - **The chat reacts to your music:** a "Now playing" line on every new song, then reactions, roasts for skipped songs, jokes when the same artist comes on again, fake song requests ("!sr eurobeat but faster"), comments on pauses and resumes, and the occasional vibe check while it plays. That's over 700 original lines and templates using the real song and artist.
-- **Controls:** Music play / pause, next song and previous song can each get a shortcut or a **wheel button** (Controls page), to skip a song mid-race.
+- **Controls for Spotify:** play / pause (**Ctrl+Alt+K**), next song (**Ctrl+Alt+L**), previous song or back to the start (**Ctrl+Alt+J**) and rewind 10 seconds (**Ctrl+Alt+R**). Each one can also go on a **wheel button** (Controls page), to skip a song mid-race. They work even without a Now Playing window.
 - **Settings:** Hub → **Story, Music & Radio**: read what's playing on/off, Spotify only or any player, chat reactions on/off, and **Try with test songs** (three minutes of made-up songs, no music app needed).
 
 ### Event sounds
@@ -268,6 +268,10 @@ Every action can have a **keyboard shortcut** and/or a **button on your wheel or
 | Edit layout / lock | Ctrl+Alt+O |
 | Open the iBrainrot Hub | Ctrl+Alt+B |
 | **Panic**: hide everything and mute all sound, press again to bring it back | Ctrl+Alt+Z |
+| Music (Spotify): play / pause | Ctrl+Alt+K |
+| Music (Spotify): next song | Ctrl+Alt+L |
+| Music (Spotify): previous song / back to the start | Ctrl+Alt+J |
+| Music (Spotify): rewind 10 seconds | Ctrl+Alt+R |
 
 - **Wheel buttons** work with anything Windows sees as a game controller: most wheels, button boxes and gamepads. iRacing still receives the button too, so pick one that does nothing in the sim. They work even while the overlay is hidden. Keyboard shortcuts always work.
 - **The Next clip button:** in edit mode, every feed window has a **Next clip** button in its red bar, next to the mute button.

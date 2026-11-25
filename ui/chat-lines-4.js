@@ -1,4 +1,3 @@
-// More original chat lines: overtakes, lost places, incidents. Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('overtake', [
     'what a move', 'what a pass', 'beautiful pass', 'gorgeous overtake', 'clean as a whistle', 'surgical precision', 'scalpel pass',

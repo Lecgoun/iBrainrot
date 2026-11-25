@@ -1,4 +1,3 @@
-// Bridge between the Brainrot Hub window and the app.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('hub', {
   state: () => ipcRenderer.invoke('hub-state'),

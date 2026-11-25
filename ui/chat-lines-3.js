@@ -1,7 +1,5 @@
-// More original chat lines (ambient, part 3). Merged into CHAT_LINES without duplicates.
 (function (add) {
   add('ambient', [
-    // greetings from everywhere
     'hello from portugal', 'hi from ireland', 'hey from scotland', 'hi from wales', 'hello from belgium', 'hi from austria',
     'hello from switzerland', 'denmark checking in', 'hi from iceland', 'hello from estonia', 'latvia in the chat', 'lithuania here',
     'hi from slovakia', 'hungary watching', 'hello from romania', 'bulgaria checking in', 'greece is here', 'hi from turkey',
@@ -12,20 +10,17 @@
     'hello from indonesia', 'philippines in the chat', 'vietnam watching', 'thailand checking in', 'malaysia here', 'singapore watching',
     'hi from south korea', 'hello from taiwan', 'hong kong in chat', 'new zealand here at 5am', 'hi from the middle of nowhere',
     'hello from my bed', 'hi from the couch', 'hello from the bathtub', 'hi from a parking lot', 'hello from the gym (resting)',
-    // predictions & bets (fake)
     'prediction: P1 this race', 'prediction: crash on lap 3', 'prediction: clean race', 'I predict chaos', 'calling a top 5',
     'calling a podium', 'calling a DNF (sorry)', 'calling a comeback', 'my crystal ball says win', 'crystal ball is cloudy',
     'betting all my aura on him', 'all in on him', 'went all in', 'lost all my channel points', 'won all my channel points',
     'I\'m broke now (points)', 'points rich', 'channel point millionaire', 'betting on the pace car', 'betting on the marbles instead',
     'the plinko is my sportsbook', 'odds are good', 'odds are bad', 'odds are a vibe', 'I don\'t understand odds', 'odds are 50/50',
     'either he wins or he doesn\'t', 'mathematically possible', 'statistically likely', 'the numbers don\'t lie', 'the numbers lie',
-    // compliments
     'great stream as always', 'thanks for streaming', 'love the content', 'appreciate you', 'you\'re the best', 'goat streamer',
     'favourite streamer', 'best overlay on the internet', 'this overlay should be illegal', 'the overlay is art', 'peak design',
     'the layout is clean', 'the layout is chaotic and perfect', 'beautiful chaos', 'organized chaos', 'curated chaos', 'artisanal chaos',
     'handcrafted brainrot', 'small batch brainrot', 'premium brainrot', 'brainrot deluxe edition', 'collector\'s edition brainrot',
     'limited edition stream', 'director\'s cut', 'extended edition', 'remastered', '4k brainrot', 'HDR brainrot', '120fps brainrot',
-    // gentle roasts
     'he drives like he\'s late for dinner', 'he drives like he forgot something at home', 'drives like a rental car', 'rental car energy',
     'he treats kerbs like speed bumps', 'kerb enthusiast', 'he has beef with that kerb', 'the kerb owes him money', 'he and the wall have history',
     'he and turn 1 have unfinished business', 'turn 1 rivalry', 'nemesis corner', 'arch enemy: chicane', 'his rival is the pit limiter',
@@ -33,7 +28,6 @@
     'driving with the confidence of a man who watched one tutorial', 'tutorial energy', 'youtube university graduate', 'self taught king',
     'he learned racing from subway surfers', 'he learned braking from minecraft parkour', 'he learned patience from plinko',
     'he learned racecraft from the marble race', 'the marbles taught him everything', 'student of the sand',
-    // philosophy & nonsense
     'what if the race is just a really long plinko', 'what if we\'re the marbles', 'are we the ring escape ball', 'we are all the bouncing logo',
     'life is a bouncing logo waiting for a corner', 'the corner is a metaphor', 'the apex is a state of mind', 'the racing line is a journey',
     'every lap is a new beginning', 'every corner is a lesson', 'every crash is a teacher', 'the wall teaches humility',
@@ -44,7 +38,6 @@
     'why is the pace car not the fastest car', 'who drives the pace car', 'does the pace car have a license', 'pace car lore',
     'if a car crashes and no one is watching, does it lose safety rating', 'philosophy hour', 'chat is having an existential crisis',
     'existential brainrot', 'brainrot is the meaning of life', '42 (the answer is aura)', 'the answer is always aura',
-    // tech & setup
     'what wheel is that', 'what pedals', 'load cells?', 'direct drive gang', 'belt drive gang', 'gear drive survivors',
     'his rig is nicer than my apartment', 'his rig is my dream', 'rig tour when', 'cable management check', 'that cable management though',
     'how many monitors', 'triples gang', 'single monitor warrior', 'VR when', 'VR + this overlay would be insane', 'ultrawide gang',
@@ -53,17 +46,14 @@
     'my phone is hot', 'my phone at 3%', 'charging my phone to keep watching', 'battery saver mode', 'phone died brb',
     'stream buffering for anyone else', 'stream is crisp', 'stream quality 10/10', 'audio is perfect', 'audio balance is good',
     'the sounds are so crispy', 'turn down the airhorn (don\'t)', 'airhorn volume max', 'my speakers are blown', 'RIP my speakers',
-    // food
     'now I want pizza', 'now I want tacos', 'now I want sushi', 'craving noodles', 'craving a burger', 'craving fries',
     'the cooking reel made me order food', 'ordered food because of a reel', 'the reels are a food commercial', 'hungry chat',
     'chat what\'s for dinner', 'chat what are you drinking', 'tea gang', 'coffee gang', 'water gang', 'juice gang', 'milk gang',
     'chocolate milk enjoyer', 'iced coffee at midnight', 'hot chocolate vibes', 'soup weather', 'ramen night', 'pasta night',
     'cereal is a soup', 'hot dog is a sandwich', 'pineapple on pizza is valid', 'pineapple on pizza is a crime', 'chat is divided',
-    // weather & seasons
     'cozy stream vibes', 'blanket and brainrot', 'hoodie season', 'rainy day stream', 'thunderstorm outside', 'power might go out',
     'if my power goes out tell me how it ends', 'sunny day, inside watching this', 'too hot to go outside', 'too cold to go outside',
     'perfect day to stay in', 'winter brainrot', 'summer brainrot', 'autumn vibes', 'spring cleaning my brain with this',
-    // chat games & bits
     'chat type your favourite number', '7', '42', '69 (nice)', '3', '1000', 'infinity', 'chat type your aura level', 'aura level: max',
     'aura level: npc', 'aura level: questionable', 'chat describe this stream in one word', 'chaos', 'peak', 'cinema', 'brainrot',
     'beautiful', 'unhinged', 'cozy', 'loud', 'perfect', 'mid', 'chat rate the overlay 1-10', '10', '11', '9.5', 'infinity/10',
@@ -73,11 +63,9 @@
     'chat what\'s your sim racing hot take', 'ovals are harder than they look', 'road courses are overrated', 'rain racing is peak',
     'night racing is beautiful', 'endurance races are the best', 'sprint races are the best', 'qualifying is the real race',
     'chat what\'s your crash count today', '0x (lie)', '4x already', 'too many to count', 'I don\'t want to talk about it',
-    // meta about the bot-like chat (in character)
     'chat is very active today', 'so many new names', 'never seen this many chatters', 'chat population booming', 'chat census time',
     'chat has its own economy now', 'chat has politics now', 'chat election when', 'vote for me for chat president', 'chat parliament',
     'motion to spam W', 'motion seconded', 'motion passed', 'all in favour say aura', 'aura', 'aura aura', 'the ayes have it',
-    // misc fun
     'just learned a new word: apex', 'just learned what a chicane is', 'chicane sounds like a dance move', 'doing the chicane dance',
     'teach me how to drift', 'can he drift?', 'drift it', 'no drifting on ovals', 'drifting on an oval would be crazy',
     'tokyo drift but iRacing', 'eurobeat intensifies', 'phonk intensifies', 'lofi intensifies', 'silence intensifies',

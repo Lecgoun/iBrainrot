@@ -28,7 +28,6 @@
 <body>
   <div id="box"><div id="label">AURA</div><div id="num">0</div><div id="rank">NPC</div></div>
 <script>
-// Aura meter. The app sends { total, delta, reason } whenever aura changes.
 const RANKS = [
   [-Infinity, 'negative aura', '#ff4d4d'], [-2000, 'certified NPC', '#ff8a5c'], [0, 'NPC', '#9aa0b4'],
   [1000, 'mid', '#7ed6df'], [3000, 'kinda him', '#4dabf7'], [6000, 'HIM', '#6c5ce7'], [10000, 'SIGMA', '#e056fd'],
@@ -37,7 +36,6 @@ const RANKS = [
 let shown = 0, target = 0, raf = null;
 const numEl = document.getElementById('num');
 
-// Theme: a theme may bring its own colour for each rank.
 let rankColors = null;
 window.setAuraTheme = (id) => {
   const t = window.applyBrTheme && applyBrTheme('aura', id);

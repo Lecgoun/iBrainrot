@@ -1,4 +1,3 @@
-// Final top-up of original lines and generator pieces. Merged without duplicates.
 (function (add) {
   add('lostPosition', ['that one stung', 'that one hurt', 'that was personal', 'he took it personally', 'we take this personally', 'no hard feelings (hard feelings)',
     'rude but fair', 'fair but rude', 'clinical pass on him', 'he got picked off', 'picked off like a grape', 'easy prey', 'sitting duck', 'he was a target',
